@@ -4,6 +4,7 @@ import com.senac.estoque.model.Produto;
 import com.senac.estoque.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -24,9 +25,11 @@ public class ProdutoService {
     }
 
     public Produto salvar(Produto produto) {
+        validarValoresFinanceiros(produto);
         if (produto.getQuantidadeEstoque() == null) {
             produto.setQuantidadeEstoque(0);
         }
+        produto.setPrecoUnitario(produto.getPrecoVendaUnitario().doubleValue());
         return produtoRepository.save(produto);
     }
 
@@ -34,7 +37,10 @@ public class ProdutoService {
         Produto produto = buscarPorId(id);
         produto.setNome(dados.getNome());
         produto.setDescricao(dados.getDescricao());
-        produto.setPrecoUnitario(dados.getPrecoUnitario());
+        validarValoresFinanceiros(dados);
+        produto.setCustoCompraUnitario(dados.getCustoCompraUnitario());
+        produto.setPrecoVendaUnitario(dados.getPrecoVendaUnitario());
+        produto.setPrecoUnitario(dados.getPrecoVendaUnitario().doubleValue());
         // Atualiza a quantidade em estoque quando fornecida
         produto.setQuantidadeEstoque(dados.getQuantidadeEstoque());
         produto.setEstoqueMinimo(dados.getEstoqueMinimo());
@@ -46,14 +52,30 @@ public class ProdutoService {
         produtoRepository.deleteById(id);
     }
 
-    public double calcularValorTotalEmEstoque() {
-        // BUG: soma usando "float"/double para dinheiro em vez de BigDecimal,
-        // o que pode gerar erros de arredondamento em relatorios financeiros.
-        double total = 0;
+    public BigDecimal calcularValorTotalEmEstoque() {
+        BigDecimal total = BigDecimal.ZERO;
         for (Produto p : produtoRepository.findAll()) {
-            total += p.getPrecoUnitario() * p.getQuantidadeEstoque();
+            if (p.getPrecoUnitario() != null && p.getQuantidadeEstoque() != null) {
+                total = total.add(BigDecimal.valueOf(p.getPrecoUnitario())
+                    .multiply(BigDecimal.valueOf(p.getQuantidadeEstoque())));
+            }
         }
         return total;
+    }
+
+    private void validarValoresFinanceiros(Produto produto) {
+        if (produto.getCustoCompraUnitario() == null || produto.getPrecoVendaUnitario() == null) {
+            throw new IllegalArgumentException("Informe o custo de compra e o preço de venda.");
+        }
+        if (produto.getCustoCompraUnitario().signum() < 0 || produto.getPrecoVendaUnitario().signum() < 0) {
+            throw new IllegalArgumentException("Os valores financeiros não podem ser negativos.");
+        }
+        if (produto.getQuantidadeEstoque() != null && produto.getQuantidadeEstoque() < 0) {
+            throw new IllegalArgumentException("A quantidade em estoque não pode ser negativa.");
+        }
+        if (produto.getEstoqueMinimo() != null && produto.getEstoqueMinimo() < 0) {
+            throw new IllegalArgumentException("O estoque mínimo não pode ser negativo.");
+        }
     }
 
     public List<Produto> listarComEstoqueBaixo() {

@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
 import { get, post } from '../services/api'
 
+const rotuloMotivo = {
+  COMPRA: 'Compra',
+  VENDA: 'Venda',
+  AJUSTE: 'Ajuste de estoque',
+  PERDA: 'Perda',
+  USO_INTERNO: 'Uso interno',
+  OUTRO: 'Outro',
+}
+
 export default function Movimentacoes() {
   const [movimentacoes, setMovimentacoes] = useState([])
   const [produtos, setProdutos] = useState([])
   const [categorias, setCategorias] = useState([])
   const [categoriaSelecionada, setCategoriaSelecionada] = useState('')
   const [tipoSelecionado, setTipoSelecionado] = useState('')
-  const [form, setForm] = useState({ produtoId: '', tipo: 'SAIDA', quantidade: 1, observacao: '' })
+  const [form, setForm] = useState({ produtoId: '', tipo: 'SAIDA', motivo: 'AJUSTE', quantidade: 1, observacao: '' })
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
@@ -30,7 +39,7 @@ export default function Movimentacoes() {
       get('/produtos').then(setProdutos)
     }).catch((err) => {
       console.error('Erro ao registrar movimentacao', err)
-      alert('Não foi possível registrar a movimentação.')
+      alert(err.message || 'Não foi possível registrar a movimentação.')
     }).finally(() => setEnviando(false))
   }
 
@@ -63,9 +72,33 @@ export default function Movimentacoes() {
             </div>
             <div className="field">
               <label>Tipo</label>
-              <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })}>
+              <select value={form.tipo} onChange={(e) => setForm({
+                ...form,
+                tipo: e.target.value,
+                motivo: e.target.value === 'ENTRADA' ? 'COMPRA' : 'AJUSTE',
+              })}>
                 <option value="ENTRADA">Entrada</option>
                 <option value="SAIDA">Saida</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>Motivo</label>
+              <select value={form.motivo} onChange={(e) => setForm({ ...form, motivo: e.target.value })}>
+                {form.tipo === 'SAIDA' ? (
+                  <>
+                    <option value="VENDA">Venda</option>
+                    <option value="AJUSTE">Ajuste de estoque</option>
+                    <option value="PERDA">Perda</option>
+                    <option value="USO_INTERNO">Uso interno</option>
+                    <option value="OUTRO">Outro</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="COMPRA">Compra</option>
+                    <option value="AJUSTE">Ajuste de estoque</option>
+                    <option value="OUTRO">Outro</option>
+                  </>
+                )}
               </select>
             </div>
           </div>
@@ -82,7 +115,7 @@ export default function Movimentacoes() {
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <button type="submit" className="btn btn-primary">Registrar</button>
+          <button type="submit" className="btn btn-primary" disabled={enviando}>{enviando ? 'Registrando...' : 'Registrar'}</button>
         </div>
       </form>
 
@@ -112,7 +145,10 @@ export default function Movimentacoes() {
             <tr>
               <th>Produto</th>
               <th>Tipo</th>
+              <th>Motivo</th>
               <th>Quantidade</th>
+              <th>Custo histórico</th>
+              <th>Venda histórica</th>
               <th>Data</th>
               <th>Observação</th>
             </tr>
@@ -134,7 +170,10 @@ export default function Movimentacoes() {
                       <span className="type-badge saida"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2v20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M19 12H5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg> Saída</span>
                     )}
                   </td>
+                  <td>{rotuloMotivo[m.motivo] || 'Não classificada'}</td>
                   <td className="movement-qty"><span className="qty-pill">{m.quantidade}</span></td>
+                  <td>{m.custoCompraUnitarioSnapshot == null ? '—' : `R$ ${Number(m.custoCompraUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
+                  <td>{m.precoVendaUnitarioSnapshot == null ? '—' : `R$ ${Number(m.precoVendaUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
                   <td className="movement-date">{formattedDate}</td>
                   <td className="movement-obs">{m.observacao ? <span className="obs-text">{m.observacao}</span> : <span className="muted">-</span>}</td>
                 </tr>

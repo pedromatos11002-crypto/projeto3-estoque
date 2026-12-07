@@ -18,6 +18,7 @@ import Produtos from './pages/Produtos.jsx'
 import FormProduto from './pages/FormProduto.jsx'
 import Categorias from './pages/Categorias.jsx'
 import Movimentacoes from './pages/Movimentacoes.jsx'
+import ResultadoFinanceiroResumo from './pages/ResultadoFinanceiroResumo.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 
 import * as auth from './services/auth'
@@ -258,7 +259,7 @@ function App() {
 
             <Route
               path="/"
-              element={<Dashboard />}
+              element={<><Dashboard /><ResultadoFinanceiroResumo /></>}
             />
 
             <Route

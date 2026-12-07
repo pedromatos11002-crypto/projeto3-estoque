@@ -7,14 +7,18 @@ export default function FormProduto() {
   const navigate = useNavigate()
   const [categorias, setCategorias] = useState([])
   const [form, setForm] = useState({
-    nome: '', descricao: '', precoUnitario: '', quantidadeEstoque: 0, estoqueMinimo: 0, categoriaId: '',
+    nome: '', descricao: '', precoUnitario: '', custoCompraUnitario: '', precoVendaUnitario: '', quantidadeEstoque: 0, estoqueMinimo: 0, categoriaId: '',
   })
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
     get('/categorias').then(setCategorias)
     if (id) {
-      get(`/produtos/${id}`).then(setForm)
+      get(`/produtos/${id}`).then((produto) => setForm({
+        ...produto,
+        custoCompraUnitario: produto.custoCompraUnitario ?? '',
+        precoVendaUnitario: produto.precoVendaUnitario ?? '',
+      }))
     }
   }, [id])
 
@@ -29,10 +33,18 @@ export default function FormProduto() {
     console.log('handleSubmit executado')
     console.log('ID:', id)
 
-    // prepare payload: convert numbers and normalize decimal comma
+    const parseMoney = (value) => {
+      if (value === '' || value == null) return NaN
+      return Number(String(value).replace(',', '.'))
+    }
+    const custoCompraUnitario = parseMoney(form.custoCompraUnitario)
+    const precoVendaUnitario = parseMoney(form.precoVendaUnitario)
+
     const payload = {
       ...form,
-      precoUnitario: form.precoUnitario === '' ? 0 : parseFloat(String(form.precoUnitario).replace(',', '.')),
+      precoUnitario: precoVendaUnitario,
+      custoCompraUnitario,
+      precoVendaUnitario,
       estoqueMinimo: parseInt(form.estoqueMinimo || 0, 10) || 0,
       quantidadeEstoque: parseInt(form.quantidadeEstoque === '' ? NaN : form.quantidadeEstoque, 10),
       categoriaId: form.categoriaId === '' ? null : (isNaN(Number(form.categoriaId)) ? form.categoriaId : Number(form.categoriaId)),
@@ -40,8 +52,13 @@ export default function FormProduto() {
 
     console.log('Payload:', payload)
 
-    if (payload.precoUnitario < 0) {
-      alert('O preço não pode ser negativo.')
+    if (!Number.isFinite(custoCompraUnitario) || !Number.isFinite(precoVendaUnitario)) {
+      alert('Informe o custo de compra e o preço de venda.')
+      return
+    }
+
+    if (custoCompraUnitario < 0 || precoVendaUnitario < 0) {
+      alert('Custo e preço de venda não podem ser negativos.')
       return
     }
 
@@ -73,6 +90,11 @@ export default function FormProduto() {
     <div>
       <h1>{id ? 'Editar Produto' : 'Novo Produto'}</h1>
       <form className="card form-card" onSubmit={handleSubmit} noValidate>
+        {id && (form.custoCompraUnitario === '' || form.precoVendaUnitario === '') && (
+          <div className="form-notice" role="status">
+            Este produto não tem todos os dados financeiros. Informe o custo e o preço de venda para registrar vendas e calcular resultados.
+          </div>
+        )}
         <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 18 }}>
           <div>
             <div className="field">
@@ -87,8 +109,12 @@ export default function FormProduto() {
 
           <div>
             <div className="field">
-              <label>Preco unitario</label>
-              <input type="number" step="0.01" name="precoUnitario" value={form.precoUnitario} onChange={handleChange} />
+              <label>Custo de compra unitário</label>
+              <input type="number" step="0.01" min="0" name="custoCompraUnitario" value={form.custoCompraUnitario} onChange={handleChange} required />
+            </div>
+            <div className="field">
+              <label>Preço de venda unitário</label>
+              <input type="number" step="0.01" min="0" name="precoVendaUnitario" value={form.precoVendaUnitario} onChange={handleChange} required />
             </div>
             <div className="field">
               <label>Quantidade em estoque</label>

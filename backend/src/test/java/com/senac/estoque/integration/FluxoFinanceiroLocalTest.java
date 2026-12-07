@@ -1,0 +1,241 @@
+package com.senac.estoque.integration;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.senac.estoque.repository.MovimentacaoRepository;
+import com.senac.estoque.repository.ProdutoRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("local")
+class FluxoFinanceiroLocalTest {
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @Autowired
+    private Environment environment;
+
+        @Autowired
+        private MovimentacaoRepository movimentacaoRepository;
+
+        @Autowired
+        private ProdutoRepository produtoRepository;
+
+        @BeforeEach
+        void limparDadosH2() {
+                movimentacaoRepository.deleteAll();
+                produtoRepository.deleteAll();
+        }
+
+    @Test
+    void cadastraProdutoRegistraVendaECalculaResumoComJwt() {
+        assertEquals("jdbc:h2:mem:estoque-local;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
+                environment.getProperty("spring.datasource.url"));
+
+        HttpHeaders jsonHeaders = new HttpHeaders();
+        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<JsonNode> login = restTemplate.exchange(
+                "/api/auth/login",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("email", "admin@localhost", "senha", "admin123"), jsonHeaders),
+                JsonNode.class);
+
+        assertEquals(200, login.getStatusCode().value());
+        String token = login.getBody().path("token").asText();
+        assertNotNull(token);
+
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBearerAuth(token);
+        authHeaders.setContentType(MediaType.APPLICATION_JSON);
+        Map<String, Object> produtoRequest = Map.of(
+                "nome", "Produto de teste financeiro",
+                "descricao", "Fluxo automatizado em banco local isolado",
+                "precoUnitario", new BigDecimal("12.50"),
+                "custoCompraUnitario", new BigDecimal("8.00"),
+                "precoVendaUnitario", new BigDecimal("12.50"),
+                "quantidadeEstoque", 10,
+                "estoqueMinimo", 0);
+        ResponseEntity<JsonNode> produtoResponse = restTemplate.exchange(
+                "/api/produtos",
+                HttpMethod.POST,
+                new HttpEntity<>(produtoRequest, authHeaders),
+                JsonNode.class);
+
+        assertEquals(200, produtoResponse.getStatusCode().value());
+        long produtoId = produtoResponse.getBody().path("id").asLong();
+        assertMoneyEquals("8.00", produtoResponse.getBody().path("custoCompraUnitario"));
+        assertMoneyEquals("12.50", produtoResponse.getBody().path("precoVendaUnitario"));
+
+        Map<String, Object> vendaRequest = Map.of(
+                "produtoId", produtoId,
+                "tipo", "SAIDA",
+                "motivo", "VENDA",
+                "quantidade", 3,
+                "observacao", "Teste local de venda");
+        ResponseEntity<JsonNode> vendaResponse = restTemplate.exchange(
+                "/api/movimentacoes",
+                HttpMethod.POST,
+                new HttpEntity<>(vendaRequest, authHeaders),
+                JsonNode.class);
+
+        assertEquals(200, vendaResponse.getStatusCode().value());
+        assertMoneyEquals("8.00", vendaResponse.getBody().path("custoCompraUnitarioSnapshot"));
+        assertMoneyEquals("12.50", vendaResponse.getBody().path("precoVendaUnitarioSnapshot"));
+
+        ResponseEntity<JsonNode> resumo = restTemplate.exchange(
+                "/api/relatorios/financeiro?inicio=2000-01-01&fim=2100-12-31",
+                HttpMethod.GET,
+                new HttpEntity<>(authHeaders),
+                JsonNode.class);
+
+        assertEquals(200, resumo.getStatusCode().value());
+        assertEquals(3L, resumo.getBody().path("quantidadeVendida").asLong());
+        assertMoneyEquals("37.50", resumo.getBody().path("faturamento"));
+        assertMoneyEquals("24.00", resumo.getBody().path("custoMercadoriasVendidas"));
+        assertMoneyEquals("13.50", resumo.getBody().path("lucroBruto"));
+        assertMoneyEquals("0.00", resumo.getBody().path("prejuizo"));
+        assertMoneyEquals("13.50", resumo.getBody().path("resultadoFinanceiro"));
+    }
+
+        @Test
+        void descontaPerdaDeEstoqueDoResultadoSemAfetarCMVDasVendas() {
+                String token = autenticarAdmin();
+                HttpHeaders authHeaders = headersComToken(token);
+
+                long mouseId = criarProduto(authHeaders, "Mouse", "40.00", "60.00", 10);
+                long biscoitoId = criarProduto(authHeaders, "Biscoito", "10.00", "25.00", 37);
+
+                registrarSaida(authHeaders, mouseId, "VENDA", 10);
+                registrarSaida(authHeaders, biscoitoId, "PERDA", 37);
+
+                ResponseEntity<JsonNode> resumo = restTemplate.exchange(
+                                "/api/relatorios/financeiro?inicio=2000-01-01&fim=2100-12-31",
+                                HttpMethod.GET,
+                                new HttpEntity<>(authHeaders),
+                                JsonNode.class);
+
+                assertEquals(200, resumo.getStatusCode().value());
+                assertEquals(10L, resumo.getBody().path("quantidadeVendida").asLong());
+                assertEquals(37L, resumo.getBody().path("quantidadePerdida").asLong());
+                assertMoneyEquals("600.00", resumo.getBody().path("faturamento"));
+                assertMoneyEquals("400.00", resumo.getBody().path("custoMercadoriasVendidas"));
+                assertMoneyEquals("200.00", resumo.getBody().path("lucroBruto"));
+                assertMoneyEquals("0.00", resumo.getBody().path("prejuizo"));
+                assertMoneyEquals("370.00", resumo.getBody().path("perdasMercadorias"));
+                assertMoneyEquals("-170.00", resumo.getBody().path("resultadoFinanceiro"));
+
+                JsonNode produtoPerdido = resumo.getBody().path("produtosPerdidos").get(0);
+                assertEquals(1, resumo.getBody().path("produtosPerdidos").size());
+                assertEquals("Biscoito", produtoPerdido.path("nomeProduto").asText());
+                assertEquals(37L, produtoPerdido.path("quantidadePerdida").asLong());
+                assertMoneyEquals("10.00", produtoPerdido.path("custoUnitarioHistorico"));
+                assertMoneyEquals("370.00", produtoPerdido.path("valorTotalPerdido"));
+        }
+
+        @Test
+        void salvaPdfDeRelatorioComJwtNoH2() {
+                String token = autenticarAdmin();
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+                headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+                ByteArrayResource arquivo = new ByteArrayResource("%PDF-1.4\nH2 local report test".getBytes(StandardCharsets.UTF_8)) {
+                        @Override
+                        public String getFilename() {
+                                return "relatorio-local.pdf";
+                        }
+                };
+                MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+                form.add("arquivo", arquivo);
+                form.add("nome", "relatorio-local.pdf");
+
+                ResponseEntity<JsonNode> resposta = restTemplate.exchange(
+                                "/api/relatorios",
+                                HttpMethod.POST,
+                                new HttpEntity<>(form, headers),
+                                JsonNode.class);
+
+                assertEquals(200, resposta.getStatusCode().value());
+                assertEquals("relatorio-local.pdf", resposta.getBody().path("nome").asText());
+        }
+
+        private String autenticarAdmin() {
+                HttpHeaders jsonHeaders = new HttpHeaders();
+                jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+                ResponseEntity<JsonNode> login = restTemplate.exchange(
+                                "/api/auth/login",
+                                HttpMethod.POST,
+                                new HttpEntity<>(Map.of("email", "admin@localhost", "senha", "admin123"), jsonHeaders),
+                                JsonNode.class);
+                assertEquals(200, login.getStatusCode().value());
+                String token = login.getBody().path("token").asText();
+                assertNotNull(token);
+                return token;
+        }
+
+        private HttpHeaders headersComToken(String token) {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setBearerAuth(token);
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                return headers;
+        }
+
+        private long criarProduto(HttpHeaders headers, String nome, String custo, String venda, int estoque) {
+                Map<String, Object> produtoRequest = Map.of(
+                                "nome", nome,
+                                "descricao", "Cenário automatizado de perdas",
+                                "precoUnitario", new BigDecimal(venda),
+                                "custoCompraUnitario", new BigDecimal(custo),
+                                "precoVendaUnitario", new BigDecimal(venda),
+                                "quantidadeEstoque", estoque,
+                                "estoqueMinimo", 0);
+                ResponseEntity<JsonNode> response = restTemplate.exchange(
+                                "/api/produtos",
+                                HttpMethod.POST,
+                                new HttpEntity<>(produtoRequest, headers),
+                                JsonNode.class);
+                assertEquals(200, response.getStatusCode().value());
+                return response.getBody().path("id").asLong();
+        }
+
+        private void registrarSaida(HttpHeaders headers, long produtoId, String motivo, int quantidade) {
+                Map<String, Object> saida = Map.of(
+                                "produtoId", produtoId,
+                                "tipo", "SAIDA",
+                                "motivo", motivo,
+                                "quantidade", quantidade,
+                                "observacao", "Teste local de " + motivo.toLowerCase());
+                ResponseEntity<JsonNode> response = restTemplate.exchange(
+                                "/api/movimentacoes",
+                                HttpMethod.POST,
+                                new HttpEntity<>(saida, headers),
+                                JsonNode.class);
+                assertEquals(200, response.getStatusCode().value());
+        }
+
+    private void assertMoneyEquals(String expected, JsonNode actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual.decimalValue()),
+                "Valor esperado: " + expected + "; valor recebido: " + actual);
+    }
+}

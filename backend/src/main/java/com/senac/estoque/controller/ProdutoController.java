@@ -1,9 +1,12 @@
 package com.senac.estoque.controller;
 
 import com.senac.estoque.model.Produto;
+import com.senac.estoque.dto.ProdutoRequest;
 import com.senac.estoque.service.ProdutoService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,20 +38,20 @@ public class ProdutoController {
     }
 
     @GetMapping("/valor-total")
-    public Map<String, Double> valorTotal() {
+    public Map<String, BigDecimal> valorTotal() {
         return Map.of("valorTotal", produtoService.calcularValorTotalEmEstoque());
     }
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public Produto criar(@RequestBody Produto produto) {
-        return produtoService.salvar(produto);
+    public Produto criar(@Valid @RequestBody ProdutoRequest produto) {
+        return produtoService.salvar(produto.toProduto());
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public Produto atualizar(@PathVariable Long id, @RequestBody Produto produto) {
-        return produtoService.atualizar(id, produto);
+    public Produto atualizar(@PathVariable Long id, @Valid @RequestBody ProdutoRequest produto) {
+        return produtoService.atualizar(id, produto.toProduto());
     }
 
     @DeleteMapping("/{id}")

@@ -2,6 +2,7 @@ package com.senac.estoque.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "produtos")
@@ -17,6 +18,12 @@ public class Produto {
     private String descricao;
 
     private Double precoUnitario;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal custoCompraUnitario;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal precoVendaUnitario;
 
     private Integer quantidadeEstoque;
 
@@ -34,6 +41,16 @@ public class Produto {
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public Double getPrecoUnitario() { return precoUnitario; }
     public void setPrecoUnitario(Double precoUnitario) { this.precoUnitario = precoUnitario; }
+    public BigDecimal getCustoCompraUnitario() { return custoCompraUnitario; }
+    public void setCustoCompraUnitario(BigDecimal custoCompraUnitario) { this.custoCompraUnitario = custoCompraUnitario; }
+    public BigDecimal getPrecoVendaUnitario() { return precoVendaUnitario; }
+    public void setPrecoVendaUnitario(BigDecimal precoVendaUnitario) { this.precoVendaUnitario = precoVendaUnitario; }
+    @Transient
+    public BigDecimal getLucroBrutoUnitario() {
+        if (custoCompraUnitario == null || precoVendaUnitario == null) return null;
+        if (custoCompraUnitario.signum() < 0 || precoVendaUnitario.signum() < 0) return null;
+        return precoVendaUnitario.subtract(custoCompraUnitario);
+    }
     public Integer getQuantidadeEstoque() { return quantidadeEstoque; }
     public void setQuantidadeEstoque(Integer quantidadeEstoque) { this.quantidadeEstoque = quantidadeEstoque; }
     public Integer getEstoqueMinimo() { return estoqueMinimo; }

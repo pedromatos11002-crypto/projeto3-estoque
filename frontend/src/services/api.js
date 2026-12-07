@@ -1,6 +1,10 @@
-export const BASE_URL = 'https://projeto3-estoque-backend.onrender.com/api'
+const DEFAULT_API_URL = import.meta.env.DEV
+  ? 'http://localhost:8082/api'
+  : 'https://projeto3-estoque-backend.onrender.com/api'
 
-const DEFAULT_TIMEOUT = 90000 // 90s
+export const BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_URL).replace(/\/+$/, '')
+
+const DEFAULT_TIMEOUT = import.meta.env.DEV ? 15000 : 90000
 
 async function parseBody(res) {
   const text = await res.text()
@@ -56,8 +60,6 @@ export async function get(path) {
 }
 
 export async function post(path, body) {
-  console.log('POST:', `${BASE_URL}${path}`, body)
-
   const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
     method: 'POST',
     headers: {
@@ -67,8 +69,6 @@ export async function post(path, body) {
   })
 
   const data = await parseBody(res)
-
-  console.log('Resposta POST:', res.status, data)
 
   if (!res.ok) {
     throw new Error(
@@ -80,8 +80,6 @@ export async function post(path, body) {
 }
 
 export async function put(path, body) {
-  console.log('PUT:', `${BASE_URL}${path}`)
-
   const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
     method: 'PUT',
     headers: {
@@ -91,8 +89,6 @@ export async function put(path, body) {
   })
 
   const data = await parseBody(res)
-
-  console.log('Resposta PUT:', res.status, data)
 
   if (!res.ok) {
     throw new Error(

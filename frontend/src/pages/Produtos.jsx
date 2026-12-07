@@ -135,8 +135,12 @@ export default function Produtos() {
             <tr>
               <th>Nome</th>
               <th>Categoria</th>
-              <th>Preço</th>
+              <th>Custo de compra</th>
+              <th>Preço de venda</th>
+              <th>Lucro bruto unitário</th>
+              <th>Preço anterior</th>
               <th>Estoque</th>
+              <th>Dados financeiros</th>
               <th>Ações</th>
             </tr>
           </thead>
@@ -147,7 +151,7 @@ export default function Produtos() {
 
               <tr>
                 <td
-                  colSpan="5"
+                  colSpan="9"
                   style={{
                     textAlign: 'center',
                     padding: '30px'
@@ -166,6 +170,11 @@ export default function Produtos() {
                 const estoqueBaixo =
                   Number(produto.quantidadeEstoque || 0) <
                   Number(produto.estoqueMinimo || 0)
+                const dadosFinanceirosCompletos = produto.custoCompraUnitario != null
+                  && Number(produto.custoCompraUnitario) >= 0
+                  && produto.precoVendaUnitario != null
+                  && Number(produto.precoVendaUnitario) >= 0
+                const lucroUnitario = dadosFinanceirosCompletos ? produto.lucroBrutoUnitario : null
 
                 return (
                   <tr
@@ -185,15 +194,17 @@ export default function Produtos() {
                       )}
                     </td>
 
-                    <td>
-                      R${' '}
-                      {formatarPreco(
-                        produto.precoUnitario
-                      )}
-                    </td>
+                    <td>{produto.custoCompraUnitario == null ? 'Incompleto' : `R$ ${formatarPreco(produto.custoCompraUnitario)}`}</td>
+                    <td>{produto.precoVendaUnitario == null ? 'Incompleto' : `R$ ${formatarPreco(produto.precoVendaUnitario)}`}</td>
+                    <td>{lucroUnitario == null ? '—' : `R$ ${formatarPreco(lucroUnitario)}`}</td>
+                    <td>{produto.precoUnitario == null ? '—' : `R$ ${formatarPreco(produto.precoUnitario)}`}</td>
 
                     <td>
                       {produto.quantidadeEstoque}
+                    </td>
+
+                    <td style={{ color: dadosFinanceirosCompletos ? '#397653' : '#9a6b27' }}>
+                      {dadosFinanceirosCompletos ? 'Completo' : 'Incompleto'}
                     </td>
 
                     <td>
