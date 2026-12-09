@@ -434,3 +434,45 @@ body[data-theme="dark"] .status-pendente{background:#4a3920;color:#f5d69c}
 body[data-theme="dark"] .status-aprovada{background:#1b3c30;color:#a6e4c4}
 body[data-theme="dark"] .status-recusada,body[data-theme="dark"] .form-notice-error{background:#492b2b;color:#f0b0b0;border-color:#704040}
 @media(max-width:640px){.employee-filters{align-items:stretch;flex-direction:column}.employee-filters .field{max-width:none;margin-bottom:8px}.employee-actions{min-width:260px}.modal-backdrop{padding:10px}.password-reset-dialog,.employee-history-dialog{max-height:calc(100vh - 20px)}.request-card>.space-between{align-items:flex-start;gap:10px;flex-direction:column}}
+
+/* Fundo topografico compartilhado pelas paginas internas */
+:root {
+  --workspace-gradient: linear-gradient(135deg, #f6faf8 0%, #edf6f2 54%, #f4f9f6 100%);
+  --workspace-line: #079267;
+}
+
+body[data-theme="dark"] {
+  --workspace-gradient: linear-gradient(135deg, #101a17 0%, #14251f 56%, #101b18 100%);
+  --workspace-line: #24c58a;
+}
+
+.main-area {
+  position: relative;
+  isolation: isolate;
+  background: var(--workspace-gradient);
+}
+
+.main-area::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 62px 0 0;
+  pointer-events: none;
+  background-color: var(--workspace-line);
+  opacity: 0.13;
+  -webkit-mask-image: url("./assets/topographic-lines.svg");
+  mask-image: url("./assets/topographic-lines.svg");
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 480px 480px;
+  mask-size: 480px 480px;
+}
+
+@media (max-width: 640px) {
+  .main-area::before {
+    inset-block-start: 58px;
+    -webkit-mask-size: 360px 360px;
+    mask-size: 360px 360px;
+    opacity: 0.11;
+  }
+}
