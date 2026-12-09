@@ -12,6 +12,10 @@ import java.util.Set;
 import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
+import java.nio.charset.StandardCharsets;
+import com.senac.estoque.model.Empresa;
+import com.senac.estoque.repository.EmpresaRepository;
+import com.senac.estoque.security.TenantContext;
 
 @Service
 public class UsuarioService {
@@ -31,10 +35,13 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final EmpresaRepository empresaRepository;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, BCryptPasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, BCryptPasswordEncoder passwordEncoder,
+                          EmpresaRepository empresaRepository) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.empresaRepository = empresaRepository;
     }
 
     public Usuario criarFuncionario(String nome, String email, String senha, Set<String> permissoes) {
@@ -50,6 +57,8 @@ public class UsuarioService {
         usuario.setSenha(passwordEncoder.encode(senha));
         usuario.setPerfil("FUNCIONARIO");
         usuario.setAtivo(true);
+        usuario.setEmpresa(empresaRepository.findById(TenantContext.get() == null ? 1L : TenantContext.get())
+                .orElseThrow(() -> new IllegalStateException("Empresa da sessão não encontrada.")));
         usuario.setPermissoes(permissoes == null ? PERMISSOES_PADRAO : permissoes);
         validarPermissoes(usuario.getPermissoes());
         return usuarioRepository.save(usuario);
@@ -60,12 +69,16 @@ public class UsuarioService {
     }
 
     public List<Usuario> listarFuncionarios() {
-        return usuarioRepository.findAll().stream()
+        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        return usuarioRepository.findByEmpresaIdAndPerfilIgnoreCase(empresaId, "FUNCIONARIO").stream()
                 .filter(usuario -> "FUNCIONARIO".equalsIgnoreCase(JwtUtilRole.normalize(usuario.getPerfil())))
                 .toList();
     }
 
-    public Optional<Usuario> porId(Long id) { return usuarioRepository.findById(id); }
+    public Optional<Usuario> porId(Long id) {
+        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        return usuarioRepository.findByIdAndEmpresaId(id, empresaId);
+    }
 
     @Transactional
     public Usuario atualizarFuncionario(Long id, String nome, String email, Set<String> permissoes) {
@@ -101,7 +114,8 @@ public class UsuarioService {
     }
 
     public Usuario buscarFuncionario(Long id) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
         if (!"FUNCIONARIO".equalsIgnoreCase(JwtUtilRole.normalize(usuario.getPerfil()))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente contas de funcionário podem ser gerenciadas aqui.");
@@ -137,7 +151,7 @@ public class UsuarioService {
     }
 
     private void validarSenha(String senha) {
-        if (senha == null || senha.length() < 12) {
+        if (senha == null || senha.length() < 12 || senha.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha deve ter pelo menos 12 caracteres.");
         }
     }

@@ -5,6 +5,8 @@ import com.senac.estoque.model.Usuario;
 import com.senac.estoque.model.Produto;
 import com.senac.estoque.repository.CategoriaRepository;
 import com.senac.estoque.repository.ProdutoRepository;
+import com.senac.estoque.repository.EmpresaRepository;
+import com.senac.estoque.model.Empresa;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.core.env.Environment;
@@ -17,20 +19,24 @@ public class DataLoader implements CommandLineRunner {
     private final com.senac.estoque.repository.UsuarioRepository usuarioRepository;
     private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder;
     private final Environment environment;
+    private final EmpresaRepository empresaRepository;
 
     public DataLoader(CategoriaRepository categoriaRepository, ProdutoRepository produtoRepository,
                       com.senac.estoque.repository.UsuarioRepository usuarioRepository,
                       org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder,
-                      Environment environment) {
+                      Environment environment, EmpresaRepository empresaRepository) {
         this.categoriaRepository = categoriaRepository;
         this.produtoRepository = produtoRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.environment = environment;
+        this.empresaRepository = empresaRepository;
     }
 
     @Override
     public void run(String... args) {
+        Empresa empresaInicial = empresaRepository.findById(1L)
+                .orElseGet(() -> empresaRepository.save(new Empresa("Estoque Master")));
         boolean localProfile = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local"));
         if (localProfile && categoriaRepository.count() == 0) {
             Categoria c1 = categoriaRepository.save(new Categoria(null, "Informatica"));
@@ -81,6 +87,7 @@ public class DataLoader implements CommandLineRunner {
             admin.setSenha(passwordEncoder.encode(adminPassword));
             admin.setPerfil("ADMIN");
             admin.setAtivo(true);
+            admin.setEmpresa(empresaInicial);
             usuarioRepository.save(admin);
         }
     }

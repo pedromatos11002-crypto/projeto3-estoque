@@ -3,7 +3,7 @@
 ## Executar localmente
 
 O backend requer JDK 25 e Gradle instalado (o repositório não inclui Gradle Wrapper).
-Para o ambiente local isolado, use o perfil `local`, que utiliza H2 em memória:
+O perfil `local` usa H2 persistente em `backend/data/estoque-local`. A migração Flyway V3 será aplicada ao iniciar o backend e associa os registros atuais à empresa inicial sem apagar dados; não remova o arquivo do banco.
 
 ```powershell
 cd backend
@@ -26,7 +26,7 @@ docker compose up -d
 ```
 
 Configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` no ambiente do
-backend. `JWT_SECRET` deve ter pelo menos 32 bytes e ser exclusivo do ambiente.
+backend. `JWT_SECRET` deve ter pelo menos 32 bytes e ser exclusivo do ambiente. Configure também `FRONTEND_ORIGINS` com origens autorizadas separadas por vírgulas; o padrão local inclui `http://localhost:5175`.
 As migrações Flyway são aditivas; o Hibernate continua usando `ddl-auto=update`
 para compatibilidade com as tabelas existentes.
 
@@ -64,6 +64,7 @@ Frontend em `http://localhost:5175`.
   só é aplicado quando o produto não define um estoque mínimo próprio; o alerta de
   validade pode ser configurado entre 0 e 365 dias (0 desativa o alerta).
 - Custos e relatórios financeiros são retornados somente para contas ADMIN.
+- O cadastro público cria uma empresa nova e um administrador. Há um limite de cinco cadastros por endereço IP a cada hora; funcionários são criados somente por administradores autenticados da própria empresa.
 - Senhas são armazenadas com BCrypt. Contas desativadas deixam de autenticar
   imediatamente, inclusive com tokens ainda válidos.
 - O resumo financeiro usa `GET /api/relatorios/financeiro?inicio=AAAA-MM-DD&fim=AAAA-MM-DD`:

@@ -265,6 +265,36 @@
   animation: login-rise 600ms 80ms ease both;
 }
 
+.login-card-register {
+  max-height: calc(100svh - 36px);
+  overflow-y: auto;
+}
+
+.login-register-link {
+  width: 100%;
+  margin-top: 18px;
+  border: 0;
+  background: transparent;
+  color: #246b4b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.login-register-link:hover { color: #123d2d; text-decoration: underline; }
+
+.login-success {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #b9dfc8;
+  border-radius: 10px;
+  background: #effaf2;
+  color: #185b35;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .login-form-heading {
   margin-bottom: 34px;
 }

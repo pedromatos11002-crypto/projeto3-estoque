@@ -29,6 +29,10 @@ public class Usuario {
     @NotBlank
     private String perfil; // ADMIN or FUNCIONARIO
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "empresa_id", nullable = false)
+    private Empresa empresa;
+
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -58,6 +62,8 @@ public class Usuario {
     public void setSenha(String senha) { this.senha = senha; }
     public String getPerfil() { return perfil; }
     public void setPerfil(String perfil) { this.perfil = perfil; }
+    public Empresa getEmpresa() { return empresa; }
+    public void setEmpresa(Empresa empresa) { this.empresa = empresa; }
     public boolean isAtivo() { return ativo; }
     public void setAtivo(boolean ativo) { this.ativo = ativo; }
     public Set<String> getPermissoes() { return permissoes; }

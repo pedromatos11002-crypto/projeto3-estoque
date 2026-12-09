@@ -18,7 +18,6 @@ import org.springframework.security.core.Authentication;
 
 @RestController
 @RequestMapping("/api/movimentacoes")
-@CrossOrigin(origins = "*")
 public class MovimentacaoController {
 
     private final MovimentacaoService movimentacaoService;

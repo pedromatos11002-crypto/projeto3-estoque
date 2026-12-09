@@ -2,6 +2,7 @@ package com.senac.estoque.service;
 
 import com.senac.estoque.model.Produto;
 import com.senac.estoque.repository.ProdutoRepository;
+import com.senac.estoque.repository.CategoriaRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -11,9 +12,11 @@ import java.util.List;
 public class ProdutoService {
 
     private final ProdutoRepository produtoRepository;
+    private final CategoriaRepository categoriaRepository;
 
-    public ProdutoService(ProdutoRepository produtoRepository) {
+    public ProdutoService(ProdutoRepository produtoRepository, CategoriaRepository categoriaRepository) {
         this.produtoRepository = produtoRepository;
+        this.categoriaRepository = categoriaRepository;
     }
 
     public List<Produto> listarTodos() {
@@ -26,6 +29,7 @@ public class ProdutoService {
 
     public Produto salvar(Produto produto) {
         validarValoresFinanceiros(produto);
+        validarCategoriaDaEmpresa(produto);
         if (produto.getQuantidadeEstoque() == null) {
             produto.setQuantidadeEstoque(0);
         }
@@ -34,6 +38,7 @@ public class ProdutoService {
     }
 
     public Produto salvarFuncionario(Produto produto) {
+        validarCategoriaDaEmpresa(produto);
         if (produto.getQuantidadeEstoque() != null && produto.getQuantidadeEstoque() < 0) {
             throw new IllegalArgumentException("A quantidade em estoque não pode ser negativa.");
         }
@@ -51,6 +56,7 @@ public class ProdutoService {
 
     public Produto atualizar(Long id, Produto dados) {
         Produto produto = buscarPorId(id);
+        validarCategoriaDaEmpresa(dados);
         produto.setNome(dados.getNome());
         produto.setDescricao(dados.getDescricao());
         validarValoresFinanceiros(dados);
@@ -92,6 +98,12 @@ public class ProdutoService {
         }
         if (produto.getEstoqueMinimo() != null && produto.getEstoqueMinimo() < 0) {
             throw new IllegalArgumentException("O estoque mínimo não pode ser negativo.");
+        }
+    }
+
+    private void validarCategoriaDaEmpresa(Produto produto) {
+        if (produto.getCategoriaId() != null && !categoriaRepository.existsById(produto.getCategoriaId())) {
+            throw new IllegalArgumentException("Categoria não encontrada nesta empresa.");
         }
     }
 

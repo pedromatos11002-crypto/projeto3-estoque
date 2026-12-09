@@ -5,6 +5,7 @@ import com.senac.estoque.model.Usuario;
 import com.senac.estoque.repository.NotificacaoRepository;
 import com.senac.estoque.repository.UsuarioRepository;
 import com.senac.estoque.security.JwtUtil;
+import com.senac.estoque.security.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +25,8 @@ public class NotificacaoService {
 
     @Transactional
     public void notificarAdmins(String tipo, String titulo, String descricao, Long registroId) {
-        List<Usuario> admins = usuarioRepository.findAll().stream()
+        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        List<Usuario> admins = usuarioRepository.findByEmpresaIdAndPerfilIgnoreCase(empresaId, "ADMIN").stream()
                 .filter(usuario -> usuario.isAtivo() && "ADMIN".equals(JwtUtil.normalizeRole(usuario.getPerfil())))
                 .toList();
         admins.forEach(admin -> salvar(admin.getId(), tipo, titulo, descricao, registroId));

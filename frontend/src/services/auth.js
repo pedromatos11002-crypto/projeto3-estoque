@@ -14,6 +14,10 @@ export async function login(email, senha) {
   return res
 }
 
+export async function registerAdministrator(data) {
+  return post('/auth/cadastro-administrador', data)
+}
+
 export function logout() {
   try {
     localStorage.removeItem(TOKEN_KEY)

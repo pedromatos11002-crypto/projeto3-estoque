@@ -6,6 +6,10 @@ import com.senac.estoque.dto.PerfilUsuarioRequest;
 import com.senac.estoque.repository.UsuarioRepository;
 import com.senac.estoque.security.JwtUtil;
 import com.senac.estoque.service.UsuarioService;
+import com.senac.estoque.service.CadastroAdministradorService;
+import com.senac.estoque.dto.CadastroAdministradorRequest;
+import com.senac.estoque.security.CadastroRateLimit;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -19,7 +23,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     private final UsuarioService usuarioService;
@@ -27,20 +30,32 @@ public class AuthController {
     private final JwtUtil jwtUtil;
     private final UsuarioRepository usuarioRepository;
     private final com.senac.estoque.service.AuditoriaService auditoriaService;
+    private final CadastroAdministradorService cadastroAdministradorService;
 
     public AuthController(UsuarioService usuarioService, BCryptPasswordEncoder passwordEncoder,
                           JwtUtil jwtUtil, UsuarioRepository usuarioRepository,
-                          com.senac.estoque.service.AuditoriaService auditoriaService) {
+                          com.senac.estoque.service.AuditoriaService auditoriaService,
+                          CadastroAdministradorService cadastroAdministradorService) {
         this.usuarioService = usuarioService;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+        this.cadastroAdministradorService = cadastroAdministradorService;
     }
 
     public static class LoginRequest {
         public String email;
         public String senha;
+    }
+
+    @PostMapping("/cadastro-administrador")
+    public ResponseEntity<?> cadastrarAdministrador(@Valid @RequestBody CadastroAdministradorRequest request,
+                                                     jakarta.servlet.http.HttpServletRequest servletRequest) {
+        CadastroRateLimit.verificar(servletRequest.getRemoteAddr());
+        cadastroAdministradorService.cadastrar(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("message", "Conta criada. Entre com seu e-mail e senha."));
     }
 
     @PostMapping("/login")

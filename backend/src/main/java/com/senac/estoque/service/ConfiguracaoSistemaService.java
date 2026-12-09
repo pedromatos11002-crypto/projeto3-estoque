@@ -10,11 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.regex.Pattern;
+import com.senac.estoque.security.TenantContext;
 
 @Service
 public class ConfiguracaoSistemaService {
 
-    private static final long ID_CONFIGURACAO = 1L;
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private final ConfiguracaoSistemaRepository repository;
@@ -27,7 +27,8 @@ public class ConfiguracaoSistemaService {
 
     @Transactional
     public ConfiguracaoSistema obter() {
-        return repository.findById(ID_CONFIGURACAO).orElseGet(() -> repository.save(configuracaoPadrao()));
+        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        return repository.findById(empresaId).orElseGet(() -> repository.save(configuracaoPadrao(empresaId)));
     }
 
     @Transactional
@@ -60,7 +61,7 @@ public class ConfiguracaoSistemaService {
         config.setEstoqueBaixoPadrao(request.estoqueBaixoPadrao());
         config.setDiasAlertaValidade(request.diasAlertaValidade());
         ConfiguracaoSistema saved = repository.save(config);
-        auditoriaService.registrar(authentication, "ALTERACAO_CONFIGURACAO", "SISTEMA", ID_CONFIGURACAO,
+        auditoriaService.registrar(authentication, "ALTERACAO_CONFIGURACAO", "SISTEMA", saved.getId(),
                 "Atualização das configurações gerais do comércio.");
         return saved;
     }
@@ -74,9 +75,9 @@ public class ConfiguracaoSistemaService {
         return normalized;
     }
 
-    private ConfiguracaoSistema configuracaoPadrao() {
+    private ConfiguracaoSistema configuracaoPadrao(Long empresaId) {
         ConfiguracaoSistema config = new ConfiguracaoSistema();
-        config.setId(ID_CONFIGURACAO);
+        config.setId(empresaId);
         config.setNomeComercio("Estoque Master");
         config.setEstoqueBaixoPadrao(5);
         config.setDiasAlertaValidade(30);

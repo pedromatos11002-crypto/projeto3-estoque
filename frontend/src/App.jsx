@@ -216,7 +216,7 @@ function App() {
             <strong>{user?.nome || 'Usuário'}</strong>
 
             <small>
-              {isAdmin ? 'Administrador' : 'Funcionário'}
+              {isAdmin ? (user?.nomeEmpresa || 'Administrador') : 'Funcionário'}
             </small>
           </div>
         </div>
@@ -282,7 +282,7 @@ function App() {
 
             <span>
               {user?.nome || 'Usuário'} ·{' '}
-              {isAdmin ? 'Administrador' : 'Funcionário'}
+              {isAdmin ? (user?.nomeEmpresa || 'Administrador') : 'Funcionário'}
             </span>
 
           </div>

@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.TenantId;
 
 @Entity
 @Table(name = "configuracoes_sistema")
@@ -11,6 +12,10 @@ public class ConfiguracaoSistema {
 
     @Id
     private Long id;
+
+    @TenantId
+    @Column(name = "empresa_id", nullable = false, updatable = false)
+    private Long empresaId;
 
     @Column(name = "nome_comercio", nullable = false, length = 120)
     private String nomeComercio;

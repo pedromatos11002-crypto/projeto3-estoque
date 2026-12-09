@@ -15,15 +15,18 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import org.springframework.core.env.Environment;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
+    private final Environment environment;
 
-    public SecurityConfig(JwtFilter jwtFilter) {
+    public SecurityConfig(JwtFilter jwtFilter, Environment environment) {
         this.jwtFilter = jwtFilter;
+        this.environment = environment;
     }
 
     @Bean
@@ -35,7 +38,10 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        List<String> origins = java.util.Arrays.stream(environment.getProperty("FRONTEND_ORIGINS",
+                        "http://localhost:5175,http://localhost:5173,http://localhost:3000").split(","))
+                .map(String::trim).filter(origin -> !origin.isEmpty()).toList();
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of(
                 "GET",
                 "POST",
@@ -65,7 +71,7 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/auth/login").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/cadastro-administrador").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(errors -> errors

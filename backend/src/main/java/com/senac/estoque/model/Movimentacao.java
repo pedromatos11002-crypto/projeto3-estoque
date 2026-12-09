@@ -1,6 +1,7 @@
 package com.senac.estoque.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.TenantId;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -11,6 +12,10 @@ public class Movimentacao {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @TenantId
+    @Column(name = "empresa_id", nullable = false, updatable = false)
+    private Long empresaId;
 
     private Long produtoId;
 

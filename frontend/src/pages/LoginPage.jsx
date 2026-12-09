@@ -59,16 +59,23 @@ function StockIllustration() {
 }
 
 export default function LoginPage() {
+  const [cadastro, setCadastro] = useState(false)
+  const [nome, setNome] = useState('')
+  const [empresa, setEmpresa] = useState('')
+  const [confirmacao, setConfirmacao] = useState('')
+  const [mostrarCadastroSenha, setMostrarCadastroSenha] = useState(false)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [senhaVisivel, setSenhaVisivel] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [success, setSuccess] = useState(null)
   const navigate = useNavigate()
 
   async function submit(e) {
     e.preventDefault()
     setError(null)
+    setSuccess(null)
     const em = (email || '').trim()
     if (!em) return setError('Informe o e-mail.')
     setLoading(true)
@@ -81,6 +88,25 @@ export default function LoginPage() {
       if (err.status === 401) setError(err.message || 'E-mail ou senha inválidos.')
       else if (err.status === 403) setError(err.message || 'Esta conta está desativada. Fale com o administrador.')
       else setError('Não foi possível conectar ao servidor.')
+    } finally { setLoading(false) }
+  }
+
+  async function submitCadastro(e) {
+    e.preventDefault()
+    setError(null)
+    if (!nome.trim() || !empresa.trim() || !email.trim()) return setError('Preencha todos os campos.')
+    if (senha.length < 12) return setError('A senha precisa ter pelo menos 12 caracteres.')
+    if (senha !== confirmacao) return setError('As senhas não coincidem.')
+    setLoading(true)
+    try {
+      await auth.registerAdministrator({ nome, nomeEmpresa: empresa, email, senha, confirmarSenha: confirmacao })
+      setCadastro(false)
+      setSenha('')
+      setConfirmacao('')
+      setError(null)
+      setSuccess('Conta criada com sucesso. Entre com seu e-mail e senha.')
+    } catch (err) {
+      setError(err.message || 'Não foi possível criar a conta.')
     } finally { setLoading(false) }
   }
 
@@ -100,26 +126,35 @@ export default function LoginPage() {
       </div>
     </aside>
     <section className="login-panel" aria-labelledby="login-title">
-      <div className="login-card">
+      <div className={`login-card${cadastro ? ' login-card-register' : ''}`}>
         <div className="login-form-heading">
-          <h2 id="login-title">Bem-vindo de volta!</h2>
-          <p className="login-subtitle">Entre na sua conta para continuar.</p>
+          <h2 id="login-title">{cadastro ? 'Criar conta de administrador' : 'Bem-vindo de volta!'}</h2>
+          <p className="login-subtitle">{cadastro ? 'Crie sua empresa e comece a organizar o estoque.' : 'Entre na sua conta para continuar.'}</p>
         </div>
-        <form onSubmit={submit}>
+        <form onSubmit={cadastro ? submitCadastro : submit}>
+          {cadastro && <>
+            <div className="login-field"><label htmlFor="register-name">Nome completo</label><div className="login-input-wrap"><input id="register-name" required maxLength={120} autoComplete="name" value={nome} onChange={e => setNome(e.target.value)} placeholder="Seu nome completo" /></div></div>
+            <div className="login-field"><label htmlFor="register-company">Nome da empresa</label><div className="login-input-wrap"><input id="register-company" required maxLength={120} autoComplete="organization" value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Sua empresa" /></div></div>
+          </>}
           <div className="login-field">
             <label htmlFor="login-email">E-mail</label>
             <div className="login-input-wrap"><MailIcon /><input id="login-email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="seu@email.com" /></div>
           </div>
           <div className="login-field">
             <label htmlFor="login-password">Senha</label>
-            <div className="login-input-wrap"><LockIcon /><input id="login-password" type={senhaVisivel ? 'text' : 'password'} autoComplete="current-password" value={senha} onChange={e => setSenha(e.target.value)} placeholder="Digite sua senha" /><button className="password-toggle" type="button" onClick={() => setSenhaVisivel(!senhaVisivel)} aria-label={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={senhaVisivel}><EyeIcon hidden={senhaVisivel} /></button></div>
+            <div className="login-input-wrap"><LockIcon /><input id="login-password" type={(cadastro ? mostrarCadastroSenha : senhaVisivel) ? 'text' : 'password'} autoComplete={cadastro ? 'new-password' : 'current-password'} minLength={cadastro ? 12 : undefined} maxLength={72} value={senha} onChange={e => setSenha(e.target.value)} placeholder="Digite sua senha" /><button className="password-toggle" type="button" onClick={() => cadastro ? setMostrarCadastroSenha(!mostrarCadastroSenha) : setSenhaVisivel(!senhaVisivel)} aria-label={(cadastro ? mostrarCadastroSenha : senhaVisivel) ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={cadastro ? mostrarCadastroSenha : senhaVisivel}><EyeIcon hidden={cadastro ? mostrarCadastroSenha : senhaVisivel} /></button></div>
           </div>
+          {cadastro && <div className="login-field"><label htmlFor="register-confirm">Confirme a senha</label><div className="login-input-wrap"><LockIcon /><input id="register-confirm" type={mostrarCadastroSenha ? 'text' : 'password'} required minLength={12} maxLength={72} autoComplete="new-password" value={confirmacao} onChange={e => setConfirmacao(e.target.value)} placeholder="Digite a senha novamente" /></div></div>}
           {error && <div className="login-error" role="alert">{error}</div>}
+          {success && <div className="login-success" role="status">{success}</div>}
           <button className="login-submit" type="submit" disabled={loading} aria-busy={loading}>
             {loading && <span className="login-spinner" aria-hidden="true" />}
-            {loading ? 'Entrando...' : 'Entrar'}
+            {loading ? (cadastro ? 'Criando conta...' : 'Entrando...') : (cadastro ? 'Criar conta' : 'Entrar')}
           </button>
         </form>
+        <button type="button" className="login-register-link" onClick={() => { setCadastro(!cadastro); setError(null); setSuccess(null); setSenha(''); setConfirmacao('') }}>
+          {cadastro ? 'Já tem uma conta? Entrar' : 'Criar conta de administrador'}
+        </button>
         <p className="login-security"><LockIcon /> Acesso seguro ao sistema</p>
       </div>
     </section>
