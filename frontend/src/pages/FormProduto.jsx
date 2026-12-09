@@ -31,8 +31,6 @@ export default function FormProduto({ user }) {
   async function handleSubmit(e) {
     e.preventDefault()
 
-    console.log('handleSubmit executado')
-    console.log('ID:', id)
 
     const parseMoney = (value) => value === '' || value == null ? null : Number(String(value).replace(',', '.'))
     const custoCompraUnitario = isAdmin ? parseMoney(form.custoCompraUnitario) : null
@@ -49,7 +47,6 @@ export default function FormProduto({ user }) {
       dataValidade: form.dataValidade || null,
     }
 
-    console.log('Payload:', payload)
 
     if (isAdmin && (!Number.isFinite(custoCompraUnitario) || !Number.isFinite(precoVendaUnitario))) {
       alert('Informe o custo de compra e o preço de venda.')
@@ -70,15 +67,12 @@ export default function FormProduto({ user }) {
     setEnviando(true)
     try {
       if (id) {
-        console.log('Enviando PUT para /produtos/' + id)
         await put(`/produtos/${id}`, payload)
       } else {
-        console.log('Enviando POST para /produtos')
         await post('/produtos', payload)
       }
       navigate('/produtos')
     } catch (err) {
-      console.error('Erro ao salvar/criar produto', err)
       alert('Não foi possível salvar o produto: ' + (err.message || err))
     } finally {
       setEnviando(false)

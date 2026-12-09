@@ -8,7 +8,6 @@ export default function Dashboard() {
     get('/produtos')
       .then(setProdutos)
       .catch((error) => {
-        console.error('Erro ao carregar produtos:', error)
       })
   }, [])
 

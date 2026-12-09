@@ -50,7 +50,6 @@ export default function Graficos() {
       const dados = await get('/relatorios')
       setRelatoriosSalvos(Array.isArray(dados) ? dados : [])
     } catch (err) {
-      console.error('Erro carregando relatórios salvos:', err)
       setRelatoriosSalvos([])
     }
   }
@@ -65,7 +64,6 @@ export default function Graficos() {
         setMovimentacoes(Array.isArray(movimentacoesData) ? movimentacoesData : [])
       })
       .catch((err) => {
-        console.error('Erro carregando dados para gráficos', err)
         setProdutos([])
         setMovimentacoes([])
       })
@@ -90,7 +88,6 @@ export default function Graficos() {
         if (ativo) setResultadoFinanceiro(dados)
       })
       .catch((erro) => {
-        console.error('Erro carregando resultado financeiro:', erro)
         if (ativo) {
           setResultadoFinanceiro(null)
           setErroFinanceiro(erro.message || 'Não foi possível carregar o resultado financeiro.')
@@ -336,7 +333,6 @@ export default function Graficos() {
         setErroRelatorio(error.message)
         return
       }
-      console.error('Erro ao gerar PDF do relatório:', error)
       setErroRelatorio('Não foi possível gerar ou salvar o PDF do relatório.')
     } finally {
       setGerandoPdf(false)

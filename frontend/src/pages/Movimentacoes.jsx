@@ -23,8 +23,8 @@ export default function Movimentacoes({ user }) {
 
   useEffect(() => {
     if (canViewHistory) carregar()
-    get('/produtos').then(setProdutos).catch(console.error)
-    get('/categorias').then(setCategorias).catch(console.error)
+    get('/produtos').then(setProdutos).catch(() => {})
+    get('/categorias').then(setCategorias).catch(() => {})
   }, [canViewHistory])
 
   function carregar() {
@@ -40,7 +40,6 @@ export default function Movimentacoes({ user }) {
       carregar()
       get('/produtos').then(setProdutos)
     }).catch((err) => {
-      console.error('Erro ao registrar movimentacao', err)
       alert(err.message || 'Não foi possível registrar a movimentação.')
     }).finally(() => setEnviando(false))
   }

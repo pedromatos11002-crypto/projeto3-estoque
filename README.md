@@ -22,13 +22,23 @@ Para executar com PostgreSQL local, inicie o banco:
 
 ```
 cd backend
+$env:POSTGRES_PASSWORD = "<defina-uma-senha-local-forte>"
 docker compose up -d
 ```
 
+Em um volume PostgreSQL já inicializado, `POSTGRES_PASSWORD` deve corresponder
+à senha que já está cadastrada no banco; a variável do Compose não rotaciona
+credenciais de volumes existentes.
+
 Configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` no ambiente do
 backend. `JWT_SECRET` deve ter pelo menos 32 bytes e ser exclusivo do ambiente. Configure também `FRONTEND_ORIGINS` com origens autorizadas separadas por vírgulas; o padrão local inclui `http://localhost:5175`.
-As migrações Flyway são aditivas; o Hibernate continua usando `ddl-auto=update`
-para compatibilidade com as tabelas existentes.
+Em produção, o Hibernate valida o esquema (`ddl-auto=validate`) e o Flyway
+aplica e valida as migrações versionadas. Bancos que já registram as migrações
+V1 a V3 continuam a partir desse histórico. Se um banco existente não tiver
+`flyway_schema_history`, a inicialização falha de forma segura: verifique o
+esquema e faça backup antes de executar um baseline operacional na versão que
+corresponda exatamente ao estado do banco. Não habilite baseline automático em
+produção. O perfil `local` mantém o H2 persistente e `ddl-auto=update`.
 
 ### Backend
 

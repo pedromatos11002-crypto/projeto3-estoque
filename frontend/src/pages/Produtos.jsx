@@ -41,7 +41,6 @@ export default function Produtos({ user }) {
         setProdutos(Array.isArray(dados) ? dados : [])
       })
       .catch(erro => {
-        console.error('Erro ao carregar produtos:', erro)
         setProdutos([])
       })
   }
@@ -52,7 +51,6 @@ export default function Produtos({ user }) {
         setCategorias(Array.isArray(dados) ? dados : [])
       })
       .catch(erro => {
-        console.error('Erro ao carregar categorias:', erro)
         setCategorias([])
       })
   }
@@ -63,7 +61,6 @@ export default function Produtos({ user }) {
         setAutorizacoes(Array.isArray(dados) ? dados : [])
       })
       .catch(erro => {
-        console.error('Erro ao carregar autorizações:', erro)
         setAutorizacoes([])
       })
   }
@@ -104,7 +101,6 @@ export default function Produtos({ user }) {
         carregarProdutos()
       })
       .catch(erro => {
-        console.error('Erro ao excluir produto:', erro)
         window.alert('Não foi possível excluir o produto.')
       })
   }

@@ -18,7 +18,6 @@ export default function Categorias({ user }) {
         setCategorias(Array.isArray(data) ? data : [])
       })
       .catch((err) => {
-        console.error('Erro carregando categorias:', err)
         setCategorias([])
       })
   }
@@ -57,7 +56,6 @@ export default function Categorias({ user }) {
 
       setNome('')
     } catch (err) {
-      console.error('Erro ao criar categoria:', err)
       alert(
         'Não foi possível criar a categoria: ' +
           (err.message || err)
@@ -86,7 +84,6 @@ export default function Categorias({ user }) {
         prev.filter((c) => c.id !== id)
       )
     } catch (err) {
-      console.error('Erro ao excluir categoria:', err)
       alert(
         'Não foi possível excluir a categoria: ' +
           (err.message || err)

@@ -1,7 +1,9 @@
 package com.senac.estoque.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -28,9 +30,9 @@ public class Relatorio {
     @Column(name = "tamanho_bytes", nullable = false)
     private Long tamanhoBytes;
 
-    @Lob
     @Basic(fetch = FetchType.LAZY)
-    @Column(name = "conteudo_pdf", nullable = false)
+    @JdbcTypeCode(SqlTypes.VARBINARY)
+    @Column(name = "conteudo_pdf", nullable = false, length = 10_485_760, columnDefinition = "BYTEA")
     private byte[] conteudoPdf;
 
     public Relatorio() {

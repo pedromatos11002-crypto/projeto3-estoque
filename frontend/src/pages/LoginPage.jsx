@@ -84,7 +84,6 @@ export default function LoginPage() {
       if (res?.user) navigate('/')
       else setError('E-mail ou senha inválidos.')
     } catch (err) {
-      console.error(err)
       if (err.status === 429) setError(err.message || 'Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.')
       else if (err.status === 401) setError(err.message || 'E-mail ou senha inválidos.')
       else setError('Não foi possível conectar ao servidor.')

@@ -7,9 +7,9 @@ services:
     environment:
       POSTGRES_DB: estoque
       POSTGRES_USER: estoque
-      POSTGRES_PASSWORD: estoque123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD antes de iniciar o PostgreSQL}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - estoque_data:/var/lib/postgresql/data
 
