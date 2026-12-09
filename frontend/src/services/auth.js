@@ -1,16 +1,23 @@
 import { get, patch, post } from './api'
 
-const TOKEN_KEY = 'auth_token'
 const USER_KEY = 'auth_user'
+
+try {
+  // Remove JWTs left by versions that stored credentials in localStorage.
+  localStorage.removeItem('auth_token')
+} catch {}
+
+function saveUser(user) {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user))
+    else localStorage.removeItem(USER_KEY)
+  } catch {}
+}
 
 export async function login(email, senha) {
   const res = await post('/auth/login', { email, senha })
-  if (res?.token) {
-    try {
-      localStorage.setItem(TOKEN_KEY, res.token)
-      localStorage.setItem(USER_KEY, JSON.stringify(res.user))
-    } catch {}
-  }
+  saveUser(res?.user)
+  if (res?.user) window.dispatchEvent(new Event('auth:authenticated'))
   return res
 }
 
@@ -19,14 +26,13 @@ export async function registerAdministrator(data) {
 }
 
 export function logout() {
-  try {
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
-  } catch {}
+  clearUser()
+  return post('/auth/logout', {}).catch(() => null)
 }
 
-export function getToken() {
-  try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
+export function clearUser() {
+  saveUser(null)
+  try { localStorage.removeItem('auth_token') } catch {}
 }
 
 export function getUser() {
@@ -34,24 +40,18 @@ export function getUser() {
 }
 
 export function isAuthenticated() {
-  return !!getToken()
+  // This is only a UI hint; the HttpOnly cookie is validated by /auth/me.
+  return !!getUser()
 }
 
 export async function currentUser() {
   const user = await get('/auth/me')
-  try {
-    localStorage.setItem(USER_KEY, JSON.stringify(user))
-  } catch {}
+  saveUser(user)
   return user
 }
 
 export async function updateProfile(profile) {
   const res = await patch('/auth/me', profile)
-  if (res?.token && res?.user) {
-    try {
-      localStorage.setItem(TOKEN_KEY, res.token)
-      localStorage.setItem(USER_KEY, JSON.stringify(res.user))
-    } catch {}
-  }
+  saveUser(res?.user)
   return res?.user
 }

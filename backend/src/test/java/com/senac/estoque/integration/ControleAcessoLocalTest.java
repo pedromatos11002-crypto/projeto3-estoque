@@ -764,37 +764,17 @@ class ControleAcessoLocalTest {
         ResponseEntity<JsonNode> response = respostaLogin(email, senha);
         assertEquals(expected, response.getStatusCode(), String.valueOf(response.getBody()));
 
-        return response.getBody() != null
-                ? response.getBody().path("token").asText()
+        return expected == HttpStatus.OK
+                ? AuthCookieTestSupport.authCookieValue(response.getHeaders())
                 : "";
     }
 
     private ResponseEntity<JsonNode> respostaLogin(String email, String senha) {
-
-        HttpHeaders requestHeaders = new HttpHeaders();
-        requestHeaders.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<JsonNode> response = restTemplate.exchange(
-                "/api/auth/login",
-                HttpMethod.POST,
-                new HttpEntity<>(Map.of(
-                        "email", email,
-                        "senha", senha
-                ), requestHeaders),
-                JsonNode.class
-        );
-
-        return response;
+        return AuthCookieTestSupport.login(restTemplate, email, senha);
     }
 
     private HttpHeaders headers(String token) {
-
-        HttpHeaders headers = new HttpHeaders();
-
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        return headers;
+        return AuthCookieTestSupport.authenticatedHeaders(restTemplate, token);
     }
 
     private int status(

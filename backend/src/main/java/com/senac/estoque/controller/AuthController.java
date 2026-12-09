@@ -7,24 +7,31 @@ import com.senac.estoque.model.Usuario;
 import com.senac.estoque.repository.UsuarioRepository;
 import com.senac.estoque.security.CadastroRateLimit;
 import com.senac.estoque.security.JwtUtil;
+import com.senac.estoque.security.JwtCookieService;
 import com.senac.estoque.security.LoginRateLimit;
 import com.senac.estoque.security.TenantContext;
 import com.senac.estoque.service.CadastroAdministradorService;
 import com.senac.estoque.service.UsuarioService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -47,13 +54,16 @@ public class AuthController {
     private final CadastroAdministradorService cadastroAdministradorService;
     private final CadastroRateLimit cadastroRateLimit;
     private final LoginRateLimit loginRateLimit;
+    private final JwtCookieService jwtCookieService;
+    private final CsrfTokenRepository csrfTokenRepository;
     private final String dummyPasswordHash;
 
     public AuthController(UsuarioService usuarioService, BCryptPasswordEncoder passwordEncoder,
                           JwtUtil jwtUtil, UsuarioRepository usuarioRepository,
                           com.senac.estoque.service.AuditoriaService auditoriaService,
                           CadastroAdministradorService cadastroAdministradorService,
-                          CadastroRateLimit cadastroRateLimit, LoginRateLimit loginRateLimit) {
+                          CadastroRateLimit cadastroRateLimit, LoginRateLimit loginRateLimit,
+                          JwtCookieService jwtCookieService, CsrfTokenRepository csrfTokenRepository) {
         this.usuarioService = usuarioService;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
@@ -62,12 +72,19 @@ public class AuthController {
         this.cadastroAdministradorService = cadastroAdministradorService;
         this.cadastroRateLimit = cadastroRateLimit;
         this.loginRateLimit = loginRateLimit;
+        this.jwtCookieService = jwtCookieService;
+        this.csrfTokenRepository = csrfTokenRepository;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     public static class LoginRequest {
         public String email;
         public String senha;
+    }
+
+    @GetMapping("/csrf")
+    public Map<String, String> csrf(@RequestAttribute("_csrf") CsrfToken csrfToken) {
+        return Map.of("headerName", csrfToken.getHeaderName());
     }
 
     @PostMapping("/cadastro-administrador")
@@ -86,7 +103,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest req, HttpServletRequest servletRequest) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest req, HttpServletRequest servletRequest,
+                                   HttpServletResponse servletResponse) {
         String email = req == null || req.email == null ? "" : req.email.trim().toLowerCase(Locale.ROOT);
         String senha = req == null || req.senha == null ? "" : req.senha;
         String address = servletRequest.getRemoteAddr();
@@ -112,7 +130,22 @@ public class AuthController {
 
         loginRateLimit.registrarSucesso(email, address);
         String token = jwtUtil.generateToken(user.getEmail(), perfilNormalizado, user.getId(), user.getNome());
-        return ResponseEntity.ok(Map.of("token", token, "user", UsuarioResponse.from(user)));
+        // Rotate the pre-authentication CSRF token after login.
+        csrfTokenRepository.saveToken(null, servletRequest, servletResponse);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, jwtCookieService.create(token).toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(Map.of("user", UsuarioResponse.from(user)));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, String>> logout(HttpServletRequest request,
+                                                       HttpServletResponse response) {
+        csrfTokenRepository.saveToken(null, request, response);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, jwtCookieService.clear().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(Map.of("message", "Sessão encerrada."));
     }
 
     @GetMapping("/me")
@@ -124,8 +157,8 @@ public class AuthController {
     }
 
     @PatchMapping("/me")
-    public Map<String, Object> atualizarPerfil(@RequestBody PerfilUsuarioRequest request,
-                                                Authentication authentication) {
+    public ResponseEntity<Map<String, Object>> atualizarPerfil(@RequestBody PerfilUsuarioRequest request,
+                                                Authentication authentication, HttpServletRequest servletRequest) {
         Usuario usuario = usuarioService.atualizarPerfil(authentication.getName(),
                 request.nome(), request.email(), request.senha());
         var updatedAuthentication = new UsernamePasswordAuthenticationToken(usuario.getEmail(), null,
@@ -133,6 +166,9 @@ public class AuthController {
         auditoriaService.registrar(updatedAuthentication, "ALTERACAO_PERFIL", "USUARIO", usuario.getId(),
                 "Perfil atualizado.");
         String token = jwtUtil.generateToken(usuario.getEmail(), usuario.getPerfil(), usuario.getId(), usuario.getNome());
-        return Map.of("token", token, "user", UsuarioResponse.from(usuario));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, jwtCookieService.create(token).toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(Map.of("user", UsuarioResponse.from(usuario)));
     }
 }

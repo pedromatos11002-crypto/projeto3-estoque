@@ -26,10 +26,10 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [user, setUser] = useState(() => auth.getUser())
-  const [sessionReady, setSessionReady] = useState(() => !auth.isAuthenticated())
+  const [isAuth, setIsAuth] = useState(false)
+  const [sessionReady, setSessionReady] = useState(false)
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('tema') === 'dark')
 
-  const isAuth = auth.isAuthenticated()
   const isAdmin = user?.perfil === 'ADMIN'
 
   const hasPermission = (permission) =>
@@ -68,26 +68,18 @@ function App() {
 
   useEffect(() => {
     let active = true
-
-    if (!isAuth) {
-      setUser(null)
-      setSessionReady(true)
-
-      return () => {
-        active = false
-      }
-    }
-
-    setSessionReady(false)
-
     auth.currentUser()
       .then((current) => {
-        if (active) setUser(current)
+        if (active) {
+          setUser(current)
+          setIsAuth(true)
+        }
       })
       .catch(() => {
         if (active) {
-          auth.logout()
+          auth.clearUser()
           setUser(null)
+          setIsAuth(false)
         }
       })
       .finally(() => {
@@ -97,20 +89,30 @@ function App() {
     return () => {
       active = false
     }
-  }, [isAuth])
+  }, [])
 
   useEffect(() => {
+    function establishSession() {
+      setUser(auth.getUser())
+      setIsAuth(true)
+      setSessionReady(true)
+    }
+
     function expireSession() {
-      auth.logout()
+      auth.clearUser()
       setUser(null)
+      setIsAuth(false)
       setSessionReady(true)
       navigate('/login', { replace: true })
     }
 
+    window.addEventListener('auth:authenticated', establishSession)
     window.addEventListener('auth:expired', expireSession)
 
-    return () =>
+    return () => {
+      window.removeEventListener('auth:authenticated', establishSession)
       window.removeEventListener('auth:expired', expireSession)
+    }
   }, [navigate])
 
   function pesquisar(event) {
@@ -125,6 +127,14 @@ function App() {
     )
   }
 
+  if (!sessionReady) {
+    return (
+      <main className="session-loading" role="status">
+        Validando sua sessão...
+      </main>
+    )
+  }
+
   if (!isAuth) {
     return (
       <div className="login-shell">
@@ -133,14 +143,6 @@ function App() {
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
-    )
-  }
-
-  if (!sessionReady) {
-    return (
-      <main className="session-loading" role="status">
-        Validando sua sessão...
-      </main>
     )
   }
 
@@ -227,6 +229,7 @@ function App() {
           onClick={() => {
             auth.logout()
             setUser(null)
+            setIsAuth(false)
             navigate('/login', { replace: true })
           }}
         >

@@ -13,7 +13,7 @@ class JwtFilterTenantCleanupTest {
 
     @Test
     void clearsTenantContextWhenRequestChainThrows() {
-        JwtFilter filter = new JwtFilter(null, (UsuarioRepository) null);
+        JwtFilter filter = new JwtFilter(null, (UsuarioRepository) null, null);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 

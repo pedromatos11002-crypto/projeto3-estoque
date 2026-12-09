@@ -81,7 +81,7 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const res = await auth.login(em, senha)
-      if (res?.token) navigate('/')
+      if (res?.user) navigate('/')
       else setError('E-mail ou senha inválidos.')
     } catch (err) {
       console.error(err)

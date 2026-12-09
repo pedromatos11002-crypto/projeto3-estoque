@@ -170,7 +170,8 @@ class MultiempresaSecurityTest {
         ResponseEntity<JsonNode> response = request("/api/auth/login", HttpMethod.POST,
                 Map.of("email", email, "senha", password), new HttpHeaders());
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
-        return response.getBody().path("token").asText();
+        assertFalse(response.getBody().has("token"), "JWT must not be exposed in JSON");
+        return AuthCookieTestSupport.authCookieValue(response.getHeaders());
     }
 
     private long createProduct(HttpHeaders headers, Long categoryId) {
@@ -196,12 +197,13 @@ class MultiempresaSecurityTest {
         HttpHeaders requestHeaders = new HttpHeaders();
         requestHeaders.putAll(headers);
         requestHeaders.setContentType(MediaType.APPLICATION_JSON);
+        if (method != HttpMethod.GET && method != HttpMethod.HEAD && method != HttpMethod.OPTIONS) {
+            AuthCookieTestSupport.ensureCsrf(http, requestHeaders);
+        }
         return http.exchange(path, method, new HttpEntity<>(body, requestHeaders), JsonNode.class);
     }
 
     private HttpHeaders bearer(String token) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        return headers;
+        return AuthCookieTestSupport.authenticatedHeaders(http, token);
     }
 }

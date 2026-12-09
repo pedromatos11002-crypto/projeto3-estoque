@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -86,27 +87,16 @@ class FluxoFinanceiroLocalTest {
         assertEquals(BANCO_TESTE,
                 environment.getProperty("spring.datasource.url"));
 
-        HttpHeaders jsonHeaders = new HttpHeaders();
-        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<JsonNode> login = restTemplate.exchange(
-                "/api/auth/login",
-                HttpMethod.POST,
-                new HttpEntity<>(Map.of(
-                        "email", "admin@example.com",
-                        "senha", SENHA_ADMIN
-                ), jsonHeaders),
-                JsonNode.class
-        );
+        ResponseEntity<JsonNode> login = AuthCookieTestSupport.login(
+                restTemplate, "admin@example.com", SENHA_ADMIN);
 
         assertEquals(200, login.getStatusCode().value(), String.valueOf(login.getBody()));
 
-        String token = login.getBody().path("token").asText();
+        assertFalse(login.getBody().has("token"), "JWT must not be exposed in JSON");
+        String token = AuthCookieTestSupport.authCookieValue(login.getHeaders());
         assertNotNull(token);
 
-        HttpHeaders authHeaders = new HttpHeaders();
-        authHeaders.setBearerAuth(token);
-        authHeaders.setContentType(MediaType.APPLICATION_JSON);
+        HttpHeaders authHeaders = AuthCookieTestSupport.authenticatedHeaders(restTemplate, token);
 
         Map<String, Object> produtoRequest = Map.of(
                 "nome", "Produto de teste financeiro",
@@ -238,8 +228,7 @@ class FluxoFinanceiroLocalTest {
 
         String token = autenticarAdmin();
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
+        HttpHeaders headers = AuthCookieTestSupport.authenticatedHeaders(restTemplate, token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
         ByteArrayResource arquivo = new ByteArrayResource(
@@ -272,35 +261,20 @@ class FluxoFinanceiroLocalTest {
     }
 
     private String autenticarAdmin() {
-
-        HttpHeaders jsonHeaders = new HttpHeaders();
-        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<JsonNode> login = restTemplate.exchange(
-                "/api/auth/login",
-                HttpMethod.POST,
-                new HttpEntity<>(Map.of(
-                        "email", "admin@example.com",
-                        "senha", SENHA_ADMIN
-                ), jsonHeaders),
-                JsonNode.class
-        );
+        ResponseEntity<JsonNode> login = AuthCookieTestSupport.login(
+                restTemplate, "admin@example.com", SENHA_ADMIN);
 
         assertEquals(200, login.getStatusCode().value());
 
-        String token = login.getBody().path("token").asText();
+        assertFalse(login.getBody().has("token"), "JWT must not be exposed in JSON");
+        String token = AuthCookieTestSupport.authCookieValue(login.getHeaders());
         assertNotNull(token);
 
         return token;
     }
 
     private HttpHeaders headersComToken(String token) {
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        return headers;
+        return AuthCookieTestSupport.authenticatedHeaders(restTemplate, token);
     }
 
     private long criarProduto(

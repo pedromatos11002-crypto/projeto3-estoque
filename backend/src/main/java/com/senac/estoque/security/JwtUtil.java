@@ -33,6 +33,10 @@ public class JwtUtil {
     private final Key key;
     private final long expirationMs;
 
+    public long getExpirationMs() {
+        return expirationMs;
+    }
+
     public JwtUtil(Environment env) {
         String secret = env.getProperty("JWT_SECRET");
         if (secret == null || secret.isBlank()) {

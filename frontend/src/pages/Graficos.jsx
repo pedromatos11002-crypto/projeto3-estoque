@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { jsPDF } from 'jspdf'
-import { BASE_URL, get } from '../services/api'
+import { get, request } from '../services/api'
 import { getResultadoFinanceiro } from '../services/financeiro'
 
 const formatCurrency = (value) =>
@@ -176,10 +176,8 @@ export default function Graficos() {
     formData.append('arquivo', blob, nomeArquivo)
     formData.append('nome', nomeArquivo)
 
-    const token = localStorage.getItem('auth_token')
-    const resposta = await fetch(`${BASE_URL}/relatorios`, {
+    const resposta = await request('/relatorios', {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     })
 
@@ -196,10 +194,7 @@ export default function Graficos() {
   }
 
   const baixarRelatorioSalvo = async (id, nome) => {
-    const token = localStorage.getItem('auth_token')
-    const resposta = await fetch(`${BASE_URL}/relatorios/${id}/download`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+    const resposta = await request(`/relatorios/${id}/download`)
 
     if (!resposta.ok) {
       throw new Error('Não foi possível baixar o relatório salvo.')
@@ -211,10 +206,8 @@ export default function Graficos() {
   }
 
   const excluirRelatorioSalvo = async (id) => {
-    const token = localStorage.getItem('auth_token')
-    const resposta = await fetch(`${BASE_URL}/relatorios/${id}`, {
+    const resposta = await request(`/relatorios/${id}`, {
       method: 'DELETE',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
 
     if (!resposta.ok) {

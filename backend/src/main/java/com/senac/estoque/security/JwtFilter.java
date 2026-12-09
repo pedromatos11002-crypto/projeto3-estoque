@@ -6,7 +6,6 @@ import io.jsonwebtoken.JwtException;
 import com.senac.estoque.model.Usuario;
 import com.senac.estoque.security.TenantContext;
 import com.senac.estoque.repository.UsuarioRepository;
-import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,10 +24,13 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UsuarioRepository usuarioRepository;
+    private final JwtCookieService jwtCookieService;
 
-    public JwtFilter(JwtUtil jwtUtil, UsuarioRepository usuarioRepository) {
+    public JwtFilter(JwtUtil jwtUtil, UsuarioRepository usuarioRepository,
+                     JwtCookieService jwtCookieService) {
         this.jwtUtil = jwtUtil;
         this.usuarioRepository = usuarioRepository;
+        this.jwtCookieService = jwtCookieService;
     }
 
     @Override
@@ -36,9 +38,8 @@ public class JwtFilter extends OncePerRequestFilter {
         TenantContext.clear();
         SecurityContextHolder.clearContext();
         try {
-            String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-            if (header != null && header.startsWith("Bearer ")) {
-                String token = header.substring(7);
+            String token = jwtCookieService == null ? null : jwtCookieService.getToken(request);
+            if (token != null && !token.isBlank()) {
                 try {
                     Jws<Claims> claims = jwtUtil.validateToken(token);
                     TenantContext.setBootstrapTenant();
