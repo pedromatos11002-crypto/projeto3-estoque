@@ -5,11 +5,13 @@ import com.senac.estoque.service.RelatorioService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.ContentDisposition;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -90,14 +92,17 @@ public class RelatorioController {
     public ResponseEntity<byte[]> download(@PathVariable Long id) {
         Relatorio relatorio = relatorioService.buscarPorId(id);
 
-        String nomeArquivo = relatorio.getNome();
-        if (!nomeArquivo.toLowerCase().endsWith(".pdf")) {
-            nomeArquivo = nomeArquivo + ".pdf";
-        }
+        String nomeArquivo = RelatorioService.nomeSeguroParaDownload(relatorio.getNome());
+        String disposition = ContentDisposition.attachment()
+                .filename(nomeArquivo, StandardCharsets.UTF_8)
+                .build()
+                .toString();
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nomeArquivo + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
                 .body(relatorio.getConteudoPdf());
     }
 

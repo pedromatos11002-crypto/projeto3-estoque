@@ -4,6 +4,8 @@ package com.senac.estoque.integration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.senac.estoque.repository.MovimentacaoRepository;
 import com.senac.estoque.repository.ProdutoRepository;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -231,9 +233,15 @@ class FluxoFinanceiroLocalTest {
         HttpHeaders headers = AuthCookieTestSupport.authenticatedHeaders(restTemplate, token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
-        ByteArrayResource arquivo = new ByteArrayResource(
-                "%PDF-1.4\nH2 local report test"
-                        .getBytes(StandardCharsets.UTF_8)) {
+        ByteArrayOutputStream pdfBytes = new ByteArrayOutputStream();
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(pdfBytes);
+        } catch (java.io.IOException exception) {
+            throw new AssertionError("Could not create a valid PDF fixture.", exception);
+        }
+
+        ByteArrayResource arquivo = new ByteArrayResource(pdfBytes.toByteArray()) {
 
             @Override
             public String getFilename() {
@@ -244,7 +252,9 @@ class FluxoFinanceiroLocalTest {
         MultiValueMap<String, Object> form =
                 new LinkedMultiValueMap<>();
 
-        form.add("arquivo", arquivo);
+        HttpHeaders filePartHeaders = new HttpHeaders();
+        filePartHeaders.setContentType(MediaType.APPLICATION_PDF);
+        form.add("arquivo", new HttpEntity<>(arquivo, filePartHeaders));
         form.add("nome", "relatorio-local.pdf");
 
         ResponseEntity<JsonNode> resposta = restTemplate.exchange(

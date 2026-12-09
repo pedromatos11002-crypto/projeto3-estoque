@@ -183,6 +183,17 @@ export default function Graficos() {
 
     const texto = await resposta.text()
     if (!resposta.ok) {
+      if (resposta.status === 413) {
+        throw new Error('O PDF excede o limite de 10 MB. Gere um arquivo menor e tente novamente.')
+      }
+      if (resposta.status === 400) {
+        let detalhe = null
+        try { detalhe = JSON.parse(texto)?.message } catch {}
+        throw new Error(detalhe || 'O arquivo enviado não é um PDF válido.')
+      }
+      if (resposta.status === 401) throw new Error('Sua sessão expirou. Entre novamente para salvar o relatório.')
+      if (resposta.status === 403) throw new Error('Seu perfil não tem autorização para salvar relatórios.')
+      throw new Error('Não foi possível salvar o relatório agora. Tente novamente.')
       throw new Error(texto || 'Erro ao salvar relatório.')
     }
 
@@ -317,6 +328,14 @@ export default function Graficos() {
       await carregarRelatoriosSalvos()
       setMensagemRelatorio('PDF gerado e salvo com sucesso.')
     } catch (error) {
+      if (error instanceof TypeError) {
+        setErroRelatorio('NÃ£o foi possÃ­vel conectar ao serviÃ§o de relatÃ³rios. Verifique sua conexÃ£o e tente novamente.')
+        return
+      }
+      if (error?.message) {
+        setErroRelatorio(error.message)
+        return
+      }
       console.error('Erro ao gerar PDF do relatório:', error)
       setErroRelatorio('Não foi possível gerar ou salvar o PDF do relatório.')
     } finally {
