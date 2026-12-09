@@ -34,7 +34,9 @@ Configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` no ambiente do
 backend. `JWT_SECRET` deve ter pelo menos 32 bytes e ser exclusivo do ambiente. Configure também `FRONTEND_ORIGINS` com origens autorizadas separadas por vírgulas; o padrão local inclui `http://localhost:5175`.
 Em produção, o Hibernate valida o esquema (`ddl-auto=validate`) e o Flyway
 aplica e valida as migrações versionadas. Bancos que já registram as migrações
-V1 a V3 continuam a partir desse histórico. Se um banco existente não tiver
+V1 a V5 continuam a partir desse histórico. A V5 verifica as referências entre
+empresas antes de criar as chaves compostas e interrompe a migração se encontrar
+órfãos ou associações inconsistentes, sem alterar esses registros. Se um banco existente não tiver
 `flyway_schema_history`, a inicialização falha de forma segura: verifique o
 esquema e faça backup antes de executar um baseline operacional na versão que
 corresponda exatamente ao estado do banco. Não habilite baseline automático em

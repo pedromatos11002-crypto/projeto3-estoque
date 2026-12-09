@@ -8,6 +8,8 @@ import com.senac.estoque.repository.CategoriaRepository;
 import com.senac.estoque.repository.ProdutoRepository;
 import com.senac.estoque.repository.SolicitacaoProdutoRepository;
 import com.senac.estoque.repository.UsuarioRepository;
+import com.senac.estoque.repository.MovimentacaoRepository;
+import com.senac.estoque.security.TenantContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,19 +27,22 @@ public class SolicitacaoProdutoService {
     private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final NotificacaoService notificacaoService;
+    private final MovimentacaoRepository movimentacaoRepository;
 
     public SolicitacaoProdutoService(
             SolicitacaoProdutoRepository solicitacaoRepository,
             ProdutoRepository produtoRepository,
             CategoriaRepository categoriaRepository,
             UsuarioRepository usuarioRepository,
-            NotificacaoService notificacaoService) {
+            NotificacaoService notificacaoService,
+            MovimentacaoRepository movimentacaoRepository) {
 
         this.solicitacaoRepository = solicitacaoRepository;
         this.produtoRepository = produtoRepository;
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
         this.notificacaoService = notificacaoService;
+        this.movimentacaoRepository = movimentacaoRepository;
     }
 
     @Transactional
@@ -167,7 +172,10 @@ public class SolicitacaoProdutoService {
                             HttpStatus.CONFLICT, "O produto não existe mais."));
 
             if (solicitacao.getTipo().equals("EXCLUSAO")) {
-
+                Long empresaId = TenantContext.requireTenant();
+                movimentacaoRepository.desassociarProduto(produto.getId(), empresaId);
+                solicitacaoRepository.desassociarProduto(produto.getId(), empresaId);
+                solicitacao.setProdutoId(null);
                 produtoRepository.delete(produto);
 
             } else if (solicitacao.getTipo().equals("ALTERACAO")) {

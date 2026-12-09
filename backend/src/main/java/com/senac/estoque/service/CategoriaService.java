@@ -2,7 +2,11 @@ package com.senac.estoque.service;
 
 import com.senac.estoque.model.Categoria;
 import com.senac.estoque.repository.CategoriaRepository;
+import com.senac.estoque.repository.ProdutoRepository;
+import com.senac.estoque.repository.SolicitacaoProdutoRepository;
+import com.senac.estoque.security.TenantContext;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -10,9 +14,14 @@ import java.util.List;
 public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
+    private final ProdutoRepository produtoRepository;
+    private final SolicitacaoProdutoRepository solicitacaoRepository;
 
-    public CategoriaService(CategoriaRepository categoriaRepository) {
+    public CategoriaService(CategoriaRepository categoriaRepository, ProdutoRepository produtoRepository,
+                            SolicitacaoProdutoRepository solicitacaoRepository) {
         this.categoriaRepository = categoriaRepository;
+        this.produtoRepository = produtoRepository;
+        this.solicitacaoRepository = solicitacaoRepository;
     }
 
     public List<Categoria> listarTodas() {
@@ -27,9 +36,11 @@ public class CategoriaService {
         return categoriaRepository.findById(id).orElseThrow();
     }
 
+    @Transactional
     public void excluir(Long id) {
-        // BUG: nao verifica se existem produtos usando essa categoria antes de excluir.
-        // Produtos ficam com categoriaId apontando pra uma categoria que nao existe mais.
+        Long empresaId = TenantContext.requireTenant();
+        produtoRepository.desassociarCategoria(id, empresaId);
+        solicitacaoRepository.desassociarCategoriaProposta(id, empresaId);
         categoriaRepository.deleteById(id);
     }
 }

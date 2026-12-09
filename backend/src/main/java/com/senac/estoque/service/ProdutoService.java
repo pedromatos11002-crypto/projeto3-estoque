@@ -3,7 +3,11 @@ package com.senac.estoque.service;
 import com.senac.estoque.model.Produto;
 import com.senac.estoque.repository.ProdutoRepository;
 import com.senac.estoque.repository.CategoriaRepository;
+import com.senac.estoque.repository.MovimentacaoRepository;
+import com.senac.estoque.repository.SolicitacaoProdutoRepository;
+import com.senac.estoque.security.TenantContext;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -13,10 +17,16 @@ public class ProdutoService {
 
     private final ProdutoRepository produtoRepository;
     private final CategoriaRepository categoriaRepository;
+    private final MovimentacaoRepository movimentacaoRepository;
+    private final SolicitacaoProdutoRepository solicitacaoRepository;
 
-    public ProdutoService(ProdutoRepository produtoRepository, CategoriaRepository categoriaRepository) {
+    public ProdutoService(ProdutoRepository produtoRepository, CategoriaRepository categoriaRepository,
+                          MovimentacaoRepository movimentacaoRepository,
+                          SolicitacaoProdutoRepository solicitacaoRepository) {
         this.produtoRepository = produtoRepository;
         this.categoriaRepository = categoriaRepository;
+        this.movimentacaoRepository = movimentacaoRepository;
+        this.solicitacaoRepository = solicitacaoRepository;
     }
 
     public List<Produto> listarTodos() {
@@ -71,8 +81,13 @@ public class ProdutoService {
         return produtoRepository.save(produto);
     }
 
+    @Transactional
     public void excluir(Long id) {
-        produtoRepository.deleteById(id);
+        Produto produto = produtoRepository.findById(id).orElseThrow();
+        Long empresaId = TenantContext.requireTenant();
+        movimentacaoRepository.desassociarProduto(id, empresaId);
+        solicitacaoRepository.desassociarProduto(id, empresaId);
+        produtoRepository.delete(produto);
     }
 
     public BigDecimal calcularValorTotalEmEstoque() {
