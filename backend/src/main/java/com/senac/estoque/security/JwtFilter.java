@@ -34,36 +34,34 @@ public class JwtFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         TenantContext.clear();
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith("Bearer ")) {
-            String token = header.substring(7);
-            try {
-                Jws<Claims> claims = jwtUtil.validateToken(token);
-                String username = claims.getBody().getSubject();
-                Usuario user = usuarioRepository.findByEmailIgnoreCase(username)
-                        .filter(Usuario::isAtivo)
-                        .orElse(null);
-                if (user != null) {
-                    String role = JwtUtil.normalizeRole(user.getPerfil());
-                    if (!role.equals("ADMIN") && !role.equals("FUNCIONARIO")) {
-                        filterChain.doFilter(request, response);
-                        return;
-                    }
-                    UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                            user.getEmail(),
-                            null,
-                            List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                    );
-
-                    SecurityContextHolder.getContext().setAuthentication(auth);
-                    if (user.getEmpresa() != null) TenantContext.set(user.getEmpresa().getId());
-                }
-            } catch (JwtException | IllegalArgumentException ex) {
-                SecurityContextHolder.clearContext();
-            }
-        }
-
+        SecurityContextHolder.clearContext();
         try {
+            String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+            if (header != null && header.startsWith("Bearer ")) {
+                String token = header.substring(7);
+                try {
+                    Jws<Claims> claims = jwtUtil.validateToken(token);
+                    TenantContext.setBootstrapTenant();
+                    Usuario user = usuarioRepository.findByEmailIgnoreCase(claims.getBody().getSubject())
+                            .filter(Usuario::isAtivo)
+                            .orElse(null);
+                    TenantContext.clear();
+                    if (user != null) {
+                        String role = JwtUtil.normalizeRole(user.getPerfil());
+                        if ((role.equals("ADMIN") || role.equals("FUNCIONARIO")) && user.getEmpresa() != null) {
+                            UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                                    user.getEmail(), null,
+                                    List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                            );
+                            SecurityContextHolder.getContext().setAuthentication(auth);
+                            TenantContext.set(user.getEmpresa().getId());
+                        }
+                    }
+                } catch (JwtException | IllegalArgumentException ex) {
+                    SecurityContextHolder.clearContext();
+                    TenantContext.clear();
+                }
+            }
             filterChain.doFilter(request, response);
         } finally {
             TenantContext.clear();

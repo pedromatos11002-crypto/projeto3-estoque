@@ -9,6 +9,7 @@ import com.senac.estoque.repository.RegistroAuditoriaRepository;
 import com.senac.estoque.repository.SolicitacaoProdutoRepository;
 import com.senac.estoque.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -68,6 +69,8 @@ class ControleAcessoLocalTest {
     @BeforeEach
     void prepararBancoLocal() {
 
+        com.senac.estoque.security.TenantContext.set(1L);
+
         assertTrue(environment.acceptsProfiles(
                 org.springframework.core.env.Profiles.of("local")));
 
@@ -88,6 +91,11 @@ class ControleAcessoLocalTest {
 
         usuarioRepository.findByEmailIgnoreCase(EMAIL_SEGUNDO_FUNCIONARIO)
                 .ifPresent(usuarioRepository::delete);
+    }
+
+    @AfterEach
+    void limparTenantDeTeste() {
+        com.senac.estoque.security.TenantContext.clear();
     }
 
     @Test
@@ -245,6 +253,50 @@ class ControleAcessoLocalTest {
 
         assertTrue(notificacoes.getBody().toString()
                 .contains("SOLICITACAO_APROVADA"));
+    }
+
+    @Test
+    void funcionarioNaoRecebeSnapshotsFinanceirosNaApiMasAdministradorRecebe() {
+        String adminToken = autenticar("admin@example.com", SENHA_ADMIN, HttpStatus.OK);
+        JsonNode funcionario = criarFuncionario(adminToken);
+        String funcionarioToken = autenticar(EMAIL_FUNCIONARIO, SENHA_FUNCIONARIO, HttpStatus.OK);
+        HttpHeaders adminHeaders = headers(adminToken);
+        HttpHeaders funcionarioHeaders = headers(funcionarioToken);
+        long produtoId = criarProduto(adminHeaders, "Produto financeiro", "8.00", "12.00");
+
+        ResponseEntity<JsonNode> employeeResponse = restTemplate.exchange(
+                "/api/movimentacoes", HttpMethod.POST,
+                new HttpEntity<>(Map.of("produtoId", produtoId, "tipo", "ENTRADA",
+                        "motivo", "AJUSTE", "quantidade", 1), funcionarioHeaders),
+                JsonNode.class);
+        assertEquals(HttpStatus.OK, employeeResponse.getStatusCode());
+        assertTrue(employeeResponse.getBody().get("custoCompraUnitarioSnapshot").isNull());
+        assertTrue(employeeResponse.getBody().get("precoVendaUnitarioSnapshot").isNull());
+
+        ResponseEntity<JsonNode> employeeList = restTemplate.exchange(
+                "/api/movimentacoes", HttpMethod.GET,
+                new HttpEntity<>(funcionarioHeaders), JsonNode.class);
+        assertEquals(HttpStatus.OK, employeeList.getStatusCode());
+        JsonNode employeeEntry = null;
+        for (JsonNode entry : employeeList.getBody()) {
+            if (entry.get("id").asLong() == employeeResponse.getBody().get("id").asLong()) employeeEntry = entry;
+        }
+        assertNotNull(employeeEntry);
+        assertTrue(employeeEntry.get("custoCompraUnitarioSnapshot").isNull());
+        assertTrue(employeeEntry.get("precoVendaUnitarioSnapshot").isNull());
+
+        ResponseEntity<JsonNode> adminList = restTemplate.exchange(
+                "/api/movimentacoes", HttpMethod.GET,
+                new HttpEntity<>(adminHeaders), JsonNode.class);
+        JsonNode adminEntry = null;
+        for (JsonNode entry : adminList.getBody()) {
+            if (entry.get("id").asLong() == employeeResponse.getBody().get("id").asLong()) adminEntry = entry;
+        }
+        assertNotNull(adminEntry);
+        assertEquals(0, new BigDecimal("8.00").compareTo(
+                new BigDecimal(adminEntry.get("custoCompraUnitarioSnapshot").asText())));
+        assertEquals(0, new BigDecimal("12.00").compareTo(
+                new BigDecimal(adminEntry.get("precoVendaUnitarioSnapshot").asText())));
     }
 
     @Test
@@ -700,7 +752,7 @@ class ControleAcessoLocalTest {
                 JsonNode.class
         );
 
-        assertEquals(expected, response.getStatusCode());
+        assertEquals(expected, response.getStatusCode(), String.valueOf(response.getBody()));
 
         return response.getBody() != null
                 ? response.getBody().path("token").asText()

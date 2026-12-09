@@ -23,12 +23,8 @@ public class MovimentacaoService {
         this.produtoRepository = produtoRepository;
     }
 
-    public List<Movimentacao> listarTodas() {
+    public List<Movimentacao> listarDaEmpresa() {
         return movimentacaoRepository.findAll();
-    }
-
-    public List<Movimentacao> listarPorUsuario(Long usuarioId) {
-        return movimentacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId);
     }
 
     @Transactional

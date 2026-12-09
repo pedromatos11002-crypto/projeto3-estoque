@@ -9,6 +9,7 @@ import com.senac.estoque.service.UsuarioService;
 import com.senac.estoque.service.CadastroAdministradorService;
 import com.senac.estoque.dto.CadastroAdministradorRequest;
 import com.senac.estoque.security.CadastroRateLimit;
+import com.senac.estoque.security.TenantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -53,7 +54,12 @@ public class AuthController {
     public ResponseEntity<?> cadastrarAdministrador(@Valid @RequestBody CadastroAdministradorRequest request,
                                                      jakarta.servlet.http.HttpServletRequest servletRequest) {
         CadastroRateLimit.verificar(servletRequest.getRemoteAddr());
-        cadastroAdministradorService.cadastrar(request);
+        TenantContext.setBootstrapTenant();
+        try {
+            cadastroAdministradorService.cadastrar(request);
+        } finally {
+            TenantContext.clear();
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("message", "Conta criada. Entre com seu e-mail e senha."));
     }
@@ -64,7 +70,13 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "E-mail ou senha inválidos."));
         }
-        Usuario user = usuarioService.porEmail(req.email.trim()).orElse(null);
+        TenantContext.setBootstrapTenant();
+        Usuario user;
+        try {
+            user = usuarioService.porEmail(req.email.trim()).orElse(null);
+        } finally {
+            TenantContext.clear();
+        }
         if (user == null || !passwordEncoder.matches(req.senha, user.getSenha())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "E-mail ou senha inválidos."));

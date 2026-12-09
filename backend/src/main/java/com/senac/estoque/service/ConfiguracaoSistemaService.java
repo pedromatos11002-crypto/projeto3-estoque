@@ -27,7 +27,7 @@ public class ConfiguracaoSistemaService {
 
     @Transactional
     public ConfiguracaoSistema obter() {
-        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        Long empresaId = TenantContext.requireTenant();
         return repository.findById(empresaId).orElseGet(() -> repository.save(configuracaoPadrao(empresaId)));
     }
 

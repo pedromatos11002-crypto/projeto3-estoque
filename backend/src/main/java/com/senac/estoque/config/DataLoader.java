@@ -7,6 +7,7 @@ import com.senac.estoque.repository.CategoriaRepository;
 import com.senac.estoque.repository.ProdutoRepository;
 import com.senac.estoque.repository.EmpresaRepository;
 import com.senac.estoque.model.Empresa;
+import com.senac.estoque.security.TenantContext;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.core.env.Environment;
@@ -35,6 +36,15 @@ public class DataLoader implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        TenantContext.setBootstrapTenant();
+        try {
+            inicializar();
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private void inicializar() {
         Empresa empresaInicial = empresaRepository.findById(1L)
                 .orElseGet(() -> empresaRepository.save(new Empresa("Estoque Master")));
         boolean localProfile = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local"));

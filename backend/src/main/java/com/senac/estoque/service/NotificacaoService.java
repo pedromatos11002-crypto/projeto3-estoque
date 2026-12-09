@@ -25,7 +25,7 @@ public class NotificacaoService {
 
     @Transactional
     public void notificarAdmins(String tipo, String titulo, String descricao, Long registroId) {
-        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        Long empresaId = TenantContext.requireTenant();
         List<Usuario> admins = usuarioRepository.findByEmpresaIdAndPerfilIgnoreCase(empresaId, "ADMIN").stream()
                 .filter(usuario -> usuario.isAtivo() && "ADMIN".equals(JwtUtil.normalizeRole(usuario.getPerfil())))
                 .toList();

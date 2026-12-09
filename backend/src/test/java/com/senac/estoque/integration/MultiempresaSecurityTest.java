@@ -7,13 +7,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.http.*;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import java.util.Map;
 import java.util.UUID;
 import java.time.LocalDate;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -36,7 +38,20 @@ class MultiempresaSecurityTest {
     @Autowired Environment environment;
 
     @Test
-    void publicRegistrationCreatesCompanyAndAllTenantQueriesAreIsolated() {
+    void tenantIsRequiredOutsideExplicitBootstrapAndOpenInViewIsDisabled() {
+        assertEquals("false", environment.getProperty("spring.jpa.open-in-view"));
+        com.senac.estoque.security.TenantContext.clear();
+        assertThrows(IllegalStateException.class,
+                com.senac.estoque.security.TenantContext::resolveTenantIdentifier);
+        com.senac.estoque.security.TenantContext.setBootstrapTenant();
+        assertEquals(1L, com.senac.estoque.security.TenantContext.resolveTenantIdentifier());
+        com.senac.estoque.security.TenantContext.clear();
+        assertThrows(IllegalStateException.class,
+                com.senac.estoque.security.TenantContext::resolveTenantIdentifier);
+    }
+
+    @Test
+    void publicRegistrationCreatesCompanyAndAllTenantQueriesAreIsolated() throws Exception {
         assertEquals(DB, environment.getProperty("spring.datasource.url"));
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String emailA = "tenant-a-" + suffix + "@example.test";
@@ -60,6 +75,24 @@ class MultiempresaSecurityTest {
         long productB = createProduct(b, null);
         assertNotEquals(productA, productB);
 
+        ExecutorService requests = Executors.newFixedThreadPool(4);
+        try {
+            for (int i = 0; i < 10; i++) {
+                var aOwn = requests.submit(() -> get("/api/produtos", a).size());
+                var bOwn = requests.submit(() -> get("/api/produtos", b).size());
+                var aCross = requests.submit(() -> request("/api/produtos/" + productB,
+                        HttpMethod.GET, null, a).getStatusCode());
+                var bCross = requests.submit(() -> request("/api/produtos/" + productA,
+                        HttpMethod.GET, null, b).getStatusCode());
+                assertEquals(1, aOwn.get(10, TimeUnit.SECONDS));
+                assertEquals(1, bOwn.get(10, TimeUnit.SECONDS));
+                assertEquals(HttpStatus.NOT_FOUND, aCross.get(10, TimeUnit.SECONDS));
+                assertEquals(HttpStatus.NOT_FOUND, bCross.get(10, TimeUnit.SECONDS));
+            }
+        } finally {
+            requests.shutdownNow();
+        }
+
         assertEquals(1, get("/api/produtos", a).size());
         assertEquals(1, get("/api/produtos", b).size());
         assertEquals(1, get("/api/categorias", a).size());
@@ -77,12 +110,12 @@ class MultiempresaSecurityTest {
         assertEquals(0, get("/api/usuarios", a).size());
         assertEquals(1, get("/api/usuarios", b).size());
 
-        HttpStatusCode movementA = request("/api/movimentacoes", HttpMethod.POST,
-                Map.of("produtoId", productA, "tipo", "SAIDA", "motivo", "PERDA", "quantidade", 1), a).getStatusCode();
-        HttpStatusCode movementB = request("/api/movimentacoes", HttpMethod.POST,
-                Map.of("produtoId", productB, "tipo", "ENTRADA", "motivo", "AJUSTE", "quantidade", 1), b).getStatusCode();
-        assertEquals(HttpStatus.OK, movementA);
-        assertEquals(HttpStatus.OK, movementB);
+        ResponseEntity<JsonNode> movementA = request("/api/movimentacoes", HttpMethod.POST,
+                Map.of("produtoId", productA, "tipo", "SAIDA", "motivo", "PERDA", "quantidade", 1), a);
+        ResponseEntity<JsonNode> movementB = request("/api/movimentacoes", HttpMethod.POST,
+                Map.of("produtoId", productB, "tipo", "ENTRADA", "motivo", "AJUSTE", "quantidade", 1), b);
+        assertEquals(HttpStatus.OK, movementA.getStatusCode());
+        assertEquals(HttpStatus.OK, movementB.getStatusCode());
         assertEquals(1, get("/api/movimentacoes", a).size());
         assertEquals(1, get("/api/movimentacoes", b).size());
         assertEquals(1, get("/api/notificacoes", a).size());
@@ -100,6 +133,20 @@ class MultiempresaSecurityTest {
 
         String employeeToken = login(employeeEmail, password);
         HttpHeaders employeeB = bearer(employeeToken);
+        JsonNode employeeMovements = get("/api/movimentacoes", employeeB);
+        assertEquals(1, employeeMovements.size());
+        assertEquals(movementB.getBody().path("id").asLong(), employeeMovements.get(0).path("id").asLong());
+        assertNotEquals(movementA.getBody().path("id").asLong(), employeeMovements.get(0).path("id").asLong());
+        assertTrue(employeeMovements.get(0).path("custoCompraUnitarioSnapshot").isNull());
+        assertTrue(employeeMovements.get(0).path("precoVendaUnitarioSnapshot").isNull());
+
+        JsonNode adminMovementsB = get("/api/movimentacoes", b);
+        assertEquals(1, adminMovementsB.size());
+        assertEquals(0, new java.math.BigDecimal("1.00").compareTo(
+                new java.math.BigDecimal(adminMovementsB.get(0).path("custoCompraUnitarioSnapshot").asText())));
+        assertEquals(0, new java.math.BigDecimal("2.00").compareTo(
+                new java.math.BigDecimal(adminMovementsB.get(0).path("precoVendaUnitarioSnapshot").asText())));
+
         assertEquals(HttpStatus.OK, request("/api/solicitacoes-produto", HttpMethod.POST,
                 Map.of("produtoId", productB, "tipo", "AUTORIZACAO_EDICAO", "justificativa", "Preciso corrigir dados"), employeeB).getStatusCode());
         assertEquals(0, get("/api/solicitacoes-produto", a).size());
@@ -118,7 +165,7 @@ class MultiempresaSecurityTest {
     private String login(String email, String password) {
         ResponseEntity<JsonNode> response = request("/api/auth/login", HttpMethod.POST,
                 Map.of("email", email, "senha", password), new HttpHeaders());
-        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         return response.getBody().path("token").asText();
     }
 

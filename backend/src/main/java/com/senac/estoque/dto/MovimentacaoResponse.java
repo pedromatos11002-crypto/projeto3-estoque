@@ -16,6 +16,6 @@ public record MovimentacaoResponse(Long id, Long produtoId, Long usuarioId, Stri
                 movimentacao.getMotivo() == null ? null : movimentacao.getMotivo().name(),
                 movimentacao.getQuantidade(), movimentacao.getData(), movimentacao.getObservacao(),
                 financeiro ? movimentacao.getCustoCompraUnitarioSnapshot() : null,
-                movimentacao.getPrecoVendaUnitarioSnapshot());
+                financeiro ? movimentacao.getPrecoVendaUnitarioSnapshot() : null);
     }
 }

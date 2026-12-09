@@ -36,12 +36,10 @@ public class MovimentacaoController {
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or @accessService.hasPermission(authentication, 'CONSULTAR_HISTORICO_PROPRIO')")
     public List<MovimentacaoResponse> listar(Authentication authentication) {
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(authentication.getName()).orElseThrow();
         boolean admin = authentication.getAuthorities().stream()
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
-        List<Movimentacao> lista = admin ? movimentacaoService.listarTodas()
-                : movimentacaoService.listarPorUsuario(usuario.getId());
-        return lista.stream().map(movimentacao -> MovimentacaoResponse.from(movimentacao, admin)).toList();
+        return movimentacaoService.listarDaEmpresa().stream()
+                .map(movimentacao -> MovimentacaoResponse.from(movimentacao, admin)).toList();
     }
 
     @PostMapping

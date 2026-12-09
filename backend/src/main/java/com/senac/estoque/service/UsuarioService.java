@@ -57,7 +57,7 @@ public class UsuarioService {
         usuario.setSenha(passwordEncoder.encode(senha));
         usuario.setPerfil("FUNCIONARIO");
         usuario.setAtivo(true);
-        usuario.setEmpresa(empresaRepository.findById(TenantContext.get() == null ? 1L : TenantContext.get())
+        usuario.setEmpresa(empresaRepository.findById(TenantContext.requireTenant())
                 .orElseThrow(() -> new IllegalStateException("Empresa da sessão não encontrada.")));
         usuario.setPermissoes(permissoes == null ? PERMISSOES_PADRAO : permissoes);
         validarPermissoes(usuario.getPermissoes());
@@ -69,14 +69,14 @@ public class UsuarioService {
     }
 
     public List<Usuario> listarFuncionarios() {
-        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        Long empresaId = TenantContext.requireTenant();
         return usuarioRepository.findByEmpresaIdAndPerfilIgnoreCase(empresaId, "FUNCIONARIO").stream()
                 .filter(usuario -> "FUNCIONARIO".equalsIgnoreCase(JwtUtilRole.normalize(usuario.getPerfil())))
                 .toList();
     }
 
     public Optional<Usuario> porId(Long id) {
-        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        Long empresaId = TenantContext.requireTenant();
         return usuarioRepository.findByIdAndEmpresaId(id, empresaId);
     }
 
@@ -114,7 +114,7 @@ public class UsuarioService {
     }
 
     public Usuario buscarFuncionario(Long id) {
-        Long empresaId = TenantContext.get() == null ? 1L : TenantContext.get();
+        Long empresaId = TenantContext.requireTenant();
         Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
         if (!"FUNCIONARIO".equalsIgnoreCase(JwtUtilRole.normalize(usuario.getPerfil()))) {

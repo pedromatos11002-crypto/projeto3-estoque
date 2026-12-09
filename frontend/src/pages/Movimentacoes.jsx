@@ -150,7 +150,7 @@ export default function Movimentacoes({ user }) {
               <th>Motivo</th>
               <th>Quantidade</th>
               {isAdmin && <th>Custo histórico</th>}
-              <th>Venda histórica</th>
+              {isAdmin && <th>Venda histórica</th>}
               <th>Data</th>
               <th>Observação</th>
             </tr>
@@ -175,7 +175,7 @@ export default function Movimentacoes({ user }) {
                   <td>{rotuloMotivo[m.motivo] || 'Não classificada'}</td>
                   <td className="movement-qty"><span className="qty-pill">{m.quantidade}</span></td>
                   {isAdmin && <td>{m.custoCompraUnitarioSnapshot == null ? '—' : `R$ ${Number(m.custoCompraUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>}
-                  <td>{m.precoVendaUnitarioSnapshot == null ? '—' : `R$ ${Number(m.precoVendaUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
+                  {isAdmin && <td>{m.precoVendaUnitarioSnapshot == null ? '—' : `R$ ${Number(m.precoVendaUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>}
                   <td className="movement-date">{formattedDate}</td>
                   <td className="movement-obs">{m.observacao ? <span className="obs-text">{m.observacao}</span> : <span className="muted">-</span>}</td>
                 </tr>

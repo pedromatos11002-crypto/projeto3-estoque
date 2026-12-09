@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.senac.estoque.repository.MovimentacaoRepository;
 import com.senac.estoque.repository.ProdutoRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -65,12 +66,18 @@ class FluxoFinanceiroLocalTest {
 
     @BeforeEach
     void limparDadosH2() {
+        com.senac.estoque.security.TenantContext.set(1L);
         assertEquals(BANCO_TESTE,
                 environment.getProperty("spring.datasource.url"),
                 "Os testes devem utilizar exclusivamente o banco temporário.");
 
         movimentacaoRepository.deleteAll();
         produtoRepository.deleteAll();
+    }
+
+    @AfterEach
+    void limparTenantDeTeste() {
+        com.senac.estoque.security.TenantContext.clear();
     }
 
     @Test
@@ -92,7 +99,7 @@ class FluxoFinanceiroLocalTest {
                 JsonNode.class
         );
 
-        assertEquals(200, login.getStatusCode().value());
+        assertEquals(200, login.getStatusCode().value(), String.valueOf(login.getBody()));
 
         String token = login.getBody().path("token").asText();
         assertNotNull(token);
