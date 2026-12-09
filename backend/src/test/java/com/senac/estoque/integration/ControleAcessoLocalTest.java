@@ -586,10 +586,32 @@ class ControleAcessoLocalTest {
                 headers(funcionarioToken),
                 null));
 
-        autenticar(
-                EMAIL_FUNCIONARIO,
-                SENHA_FUNCIONARIO,
-                HttpStatus.FORBIDDEN);
+        ResponseEntity<JsonNode> disabledLogin = respostaLogin(EMAIL_FUNCIONARIO, SENHA_FUNCIONARIO);
+        ResponseEntity<JsonNode> wrongPasswordLogin = respostaLogin(EMAIL_FUNCIONARIO, "senha-incorreta");
+        ResponseEntity<JsonNode> unknownLogin = respostaLogin("nao-cadastrado@example.com", SENHA_FUNCIONARIO);
+        assertEquals(HttpStatus.UNAUTHORIZED, disabledLogin.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, wrongPasswordLogin.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, unknownLogin.getStatusCode());
+        assertEquals(disabledLogin.getBody().path("message").asText(),
+                unknownLogin.getBody().path("message").asText());
+        assertEquals(disabledLogin.getBody().path("message").asText(),
+                wrongPasswordLogin.getBody().path("message").asText());
+    }
+
+    @Test
+    void limitaTentativasDeLoginPorContaERetornaMensagemDeBloqueio() {
+        String email = "tentativa-" + UUID.randomUUID() + "@example.test";
+        for (int i = 0; i < 4; i++) {
+            ResponseEntity<JsonNode> failed = respostaLogin(email, "senha-incorreta");
+            assertEquals(HttpStatus.UNAUTHORIZED, failed.getStatusCode());
+            assertEquals("E-mail ou senha inv\u00e1lidos.", failed.getBody().path("message").asText());
+        }
+
+        ResponseEntity<JsonNode> locked = respostaLogin(email, "senha-incorreta");
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, locked.getStatusCode());
+        assertTrue(locked.getBody().path("message").asText().contains("Muitas tentativas"));
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS,
+                respostaLogin(email, "senha-incorreta").getStatusCode());
     }
 
     @Test
@@ -739,6 +761,16 @@ class ControleAcessoLocalTest {
             String senha,
             HttpStatus expected) {
 
+        ResponseEntity<JsonNode> response = respostaLogin(email, senha);
+        assertEquals(expected, response.getStatusCode(), String.valueOf(response.getBody()));
+
+        return response.getBody() != null
+                ? response.getBody().path("token").asText()
+                : "";
+    }
+
+    private ResponseEntity<JsonNode> respostaLogin(String email, String senha) {
+
         HttpHeaders requestHeaders = new HttpHeaders();
         requestHeaders.setContentType(MediaType.APPLICATION_JSON);
 
@@ -752,11 +784,7 @@ class ControleAcessoLocalTest {
                 JsonNode.class
         );
 
-        assertEquals(expected, response.getStatusCode(), String.valueOf(response.getBody()));
-
-        return response.getBody() != null
-                ? response.getBody().path("token").asText()
-                : "";
+        return response;
     }
 
     private HttpHeaders headers(String token) {

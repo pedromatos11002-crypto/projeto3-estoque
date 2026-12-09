@@ -58,9 +58,13 @@ class MultiempresaSecurityTest {
         String emailB = "tenant-b-" + suffix + "@example.test";
         String password = "Strong-password-123!";
 
-        assertEquals(HttpStatus.CREATED, register("Empresa A " + suffix, emailA, password, password).getStatusCode());
+        ResponseEntity<JsonNode> registrationA = register("Empresa A " + suffix, emailA, password, password);
+        assertEquals(HttpStatus.CREATED, registrationA.getStatusCode());
         assertEquals(HttpStatus.CREATED, register("Empresa B " + suffix, emailB, password, password).getStatusCode());
-        assertEquals(HttpStatus.CONFLICT, register("Outra", emailA, password, password).getStatusCode());
+        ResponseEntity<JsonNode> duplicateRegistration = register("Outra", emailA, password, password);
+        assertEquals(HttpStatus.CREATED, duplicateRegistration.getStatusCode());
+        assertEquals(registrationA.getBody().path("message").asText(),
+                duplicateRegistration.getBody().path("message").asText());
         assertEquals(HttpStatus.BAD_REQUEST, register("Inválida", "invalid-" + suffix + "@example.test", password, "different-password-123!").getStatusCode());
 
         HttpHeaders a = bearer(login(emailA, password));

@@ -85,8 +85,8 @@ export default function LoginPage() {
       else setError('E-mail ou senha inválidos.')
     } catch (err) {
       console.error(err)
-      if (err.status === 401) setError(err.message || 'E-mail ou senha inválidos.')
-      else if (err.status === 403) setError(err.message || 'Esta conta está desativada. Fale com o administrador.')
+      if (err.status === 429) setError(err.message || 'Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.')
+      else if (err.status === 401) setError(err.message || 'E-mail ou senha inválidos.')
       else setError('Não foi possível conectar ao servidor.')
     } finally { setLoading(false) }
   }
@@ -99,14 +99,16 @@ export default function LoginPage() {
     if (senha !== confirmacao) return setError('As senhas não coincidem.')
     setLoading(true)
     try {
-      await auth.registerAdministrator({ nome, nomeEmpresa: empresa, email, senha, confirmarSenha: confirmacao })
+      const result = await auth.registerAdministrator({ nome, nomeEmpresa: empresa, email, senha, confirmarSenha: confirmacao })
       setCadastro(false)
       setSenha('')
       setConfirmacao('')
       setError(null)
-      setSuccess('Conta criada com sucesso. Entre com seu e-mail e senha.')
+      setSuccess(result?.message || 'Cadastro processado. Se o e-mail já estiver cadastrado, entre na conta existente.')
     } catch (err) {
-      setError(err.message || 'Não foi possível criar a conta.')
+      setError(err.status === 429
+        ? (err.message || 'Limite de cadastros atingido. Aguarde uma hora e tente novamente.')
+        : (err.message || 'Não foi possível processar o cadastro.'))
     } finally { setLoading(false) }
   }
 

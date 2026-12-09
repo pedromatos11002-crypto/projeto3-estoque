@@ -37,9 +37,7 @@ public class CadastroAdministradorService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "As senhas devem coincidir e ter entre 12 e 72 caracteres.");
         }
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-        if (usuarios.findByEmailIgnoreCase(email).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este e-mail já está cadastrado.");
-        }
+        if (usuarios.findByEmailIgnoreCase(email).isPresent()) return;
         Empresa empresa = empresas.save(new Empresa(request.nomeEmpresa().trim()));
         Usuario administrador = new Usuario();
         administrador.setNome(request.nome().trim());
