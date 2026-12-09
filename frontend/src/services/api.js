@@ -6,6 +6,15 @@ export const BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_URL).r
 
 const DEFAULT_TIMEOUT = import.meta.env.DEV ? 15000 : 90000
 
+export class ApiError extends Error {
+  constructor(message, status, data) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.data = data
+  }
+}
+
 async function parseBody(res) {
   const text = await res.text()
 
@@ -35,6 +44,13 @@ async function fetchWithTimeout(url, options = {}, timeout = DEFAULT_TIMEOUT) {
 
     const res = await fetch(url, { ...options, headers, signal: controller.signal })
     clearTimeout(id)
+    if (res.status === 401 && token && !url.endsWith('/auth/login')) {
+      try {
+        localStorage.removeItem('auth_token')
+        localStorage.removeItem('auth_user')
+      } catch {}
+      window.dispatchEvent(new Event('auth:expired'))
+    }
     return res
   } catch (err) {
     clearTimeout(id)
@@ -51,9 +67,7 @@ export async function get(path) {
   const data = await parseBody(res)
 
   if (!res.ok) {
-    throw new Error(
-      data?.message || `GET ${path} falhou (${res.status})`
-    )
+    throw new ApiError(data?.message || `GET ${path} falhou (${res.status})`, res.status, data)
   }
 
   return data
@@ -71,9 +85,7 @@ export async function post(path, body) {
   const data = await parseBody(res)
 
   if (!res.ok) {
-    throw new Error(
-      data?.message || `POST ${path} falhou (${res.status})`
-    )
+    throw new ApiError(data?.message || `POST ${path} falhou (${res.status})`, res.status, data)
   }
 
   return data
@@ -91,9 +103,7 @@ export async function put(path, body) {
   const data = await parseBody(res)
 
   if (!res.ok) {
-    throw new Error(
-      data?.message || `PUT ${path} falhou (${res.status})`
-    )
+    throw new ApiError(data?.message || `PUT ${path} falhou (${res.status})`, res.status, data)
   }
 
   return data
@@ -107,9 +117,23 @@ export async function del(path) {
   const data = await parseBody(res)
 
   if (!res.ok) {
-    throw new Error(
-      data?.message || `DELETE ${path} falhou (${res.status})`
-    )
+    throw new ApiError(data?.message || `DELETE ${path} falhou (${res.status})`, res.status, data)
+  }
+
+  return data
+}
+
+export async function patch(path, body) {
+  const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+  const data = await parseBody(res)
+
+  if (!res.ok) {
+    throw new ApiError(data?.message || `PATCH ${path} falhou (${res.status})`, res.status, data)
   }
 
   return data

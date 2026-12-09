@@ -10,7 +10,7 @@ const rotuloMotivo = {
   OUTRO: 'Outro',
 }
 
-export default function Movimentacoes() {
+export default function Movimentacoes({ user }) {
   const [movimentacoes, setMovimentacoes] = useState([])
   const [produtos, setProdutos] = useState([])
   const [categorias, setCategorias] = useState([])
@@ -18,12 +18,14 @@ export default function Movimentacoes() {
   const [tipoSelecionado, setTipoSelecionado] = useState('')
   const [form, setForm] = useState({ produtoId: '', tipo: 'SAIDA', motivo: 'AJUSTE', quantidade: 1, observacao: '' })
   const [enviando, setEnviando] = useState(false)
+  const isAdmin = user?.perfil === 'ADMIN'
+  const canViewHistory = isAdmin || user?.permissoes?.includes('CONSULTAR_HISTORICO_PROPRIO')
 
   useEffect(() => {
-    carregar()
-    get('/produtos').then(setProdutos)
-    get('/categorias').then(setCategorias)
-  }, [])
+    if (canViewHistory) carregar()
+    get('/produtos').then(setProdutos).catch(console.error)
+    get('/categorias').then(setCategorias).catch(console.error)
+  }, [canViewHistory])
 
   function carregar() {
     get('/movimentacoes').then(setMovimentacoes)
@@ -147,7 +149,7 @@ export default function Movimentacoes() {
               <th>Tipo</th>
               <th>Motivo</th>
               <th>Quantidade</th>
-              <th>Custo histórico</th>
+              {isAdmin && <th>Custo histórico</th>}
               <th>Venda histórica</th>
               <th>Data</th>
               <th>Observação</th>
@@ -172,7 +174,7 @@ export default function Movimentacoes() {
                   </td>
                   <td>{rotuloMotivo[m.motivo] || 'Não classificada'}</td>
                   <td className="movement-qty"><span className="qty-pill">{m.quantidade}</span></td>
-                  <td>{m.custoCompraUnitarioSnapshot == null ? '—' : `R$ ${Number(m.custoCompraUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
+                  {isAdmin && <td>{m.custoCompraUnitarioSnapshot == null ? '—' : `R$ ${Number(m.custoCompraUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>}
                   <td>{m.precoVendaUnitarioSnapshot == null ? '—' : `R$ ${Number(m.precoVendaUnitarioSnapshot).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
                   <td className="movement-date">{formattedDate}</td>
                   <td className="movement-obs">{m.observacao ? <span className="obs-text">{m.observacao}</span> : <span className="muted">-</span>}</td>

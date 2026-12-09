@@ -14,6 +14,8 @@ public class Movimentacao {
 
     private Long produtoId;
 
+    private Long usuarioId;
+
     @Enumerated(EnumType.STRING)
     private TipoMovimentacao tipo;
 
@@ -40,6 +42,8 @@ public class Movimentacao {
     public void setId(Long id) { this.id = id; }
     public Long getProdutoId() { return produtoId; }
     public void setProdutoId(Long produtoId) { this.produtoId = produtoId; }
+    public Long getUsuarioId() { return usuarioId; }
+    public void setUsuarioId(Long usuarioId) { this.usuarioId = usuarioId; }
     public TipoMovimentacao getTipo() { return tipo; }
     public void setTipo(TipoMovimentacao tipo) { this.tipo = tipo; }
     public MotivoMovimentacao getMotivo() { return motivo; }

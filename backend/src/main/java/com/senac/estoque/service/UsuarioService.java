@@ -4,12 +4,30 @@ import com.senac.estoque.model.Usuario;
 import com.senac.estoque.repository.UsuarioRepository;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
+import java.util.Set;
+import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class UsuarioService {
+
+    public static final Set<String> PERMISSOES_FUNCIONARIO = Set.of(
+            "PRODUTO_CADASTRAR",
+            "MOVIMENTACAO_REGISTRAR",
+            "SOLICITAR_ALTERACAO_PRODUTO",
+            "CONSULTAR_HISTORICO_PROPRIO"
+    );
+    private static final Set<String> PERMISSOES_PADRAO = Set.of(
+            "PRODUTO_CADASTRAR",
+            "MOVIMENTACAO_REGISTRAR",
+            "SOLICITAR_ALTERACAO_PRODUTO",
+            "CONSULTAR_HISTORICO_PROPRIO"
+    );
 
     private final UsuarioRepository usuarioRepository;
     private final BCryptPasswordEncoder passwordEncoder;
@@ -19,30 +37,122 @@ public class UsuarioService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public Usuario criar(Usuario usuario) {
-        usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
+    public Usuario criarFuncionario(String nome, String email, String senha, Set<String> permissoes) {
+        validarIdentidade(nome, email);
+        validarSenha(senha);
+        String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
+        if (usuarioRepository.findByEmailIgnoreCase(emailNormalizado).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este e-mail já está cadastrado.");
+        }
+        Usuario usuario = new Usuario();
+        usuario.setNome(nome.trim());
+        usuario.setEmail(emailNormalizado);
+        usuario.setSenha(passwordEncoder.encode(senha));
+        usuario.setPerfil("FUNCIONARIO");
+        usuario.setAtivo(true);
+        usuario.setPermissoes(permissoes == null ? PERMISSOES_PADRAO : permissoes);
+        validarPermissoes(usuario.getPermissoes());
         return usuarioRepository.save(usuario);
     }
 
     public Optional<Usuario> porEmail(String email) {
-        return usuarioRepository.findByEmail(email);
+        return usuarioRepository.findByEmailIgnoreCase(email);
     }
 
-    public List<Usuario> listarTodos() { return usuarioRepository.findAll(); }
+    public List<Usuario> listarFuncionarios() {
+        return usuarioRepository.findAll().stream()
+                .filter(usuario -> "FUNCIONARIO".equalsIgnoreCase(JwtUtilRole.normalize(usuario.getPerfil())))
+                .toList();
+    }
 
     public Optional<Usuario> porId(Long id) { return usuarioRepository.findById(id); }
 
-    public void excluir(Long id) { usuarioRepository.deleteById(id); }
+    @Transactional
+    public Usuario atualizarFuncionario(Long id, String nome, String email, Set<String> permissoes) {
+        Usuario existing = buscarFuncionario(id);
+        validarIdentidade(nome, email);
+        String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
+        usuarioRepository.findByEmailIgnoreCase(emailNormalizado)
+                .filter(usuario -> !usuario.getId().equals(id))
+                .ifPresent(usuario -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Este e-mail já está cadastrado.");
+                });
+        Set<String> novasPermissoes = permissoes == null ? existing.getPermissoes() : permissoes;
+        validarPermissoes(novasPermissoes);
+        existing.setNome(nome.trim());
+        existing.setEmail(emailNormalizado);
+        existing.setPermissoes(novasPermissoes);
+        return usuarioRepository.save(existing);
+    }
 
-    public Usuario atualizar(Long id, Usuario u) {
-        return usuarioRepository.findById(id).map(existing -> {
-            existing.setNome(u.getNome());
-            existing.setEmail(u.getEmail());
-            if (u.getSenha() != null && !u.getSenha().isBlank()) {
-                existing.setSenha(passwordEncoder.encode(u.getSenha()));
-            }
-            existing.setPerfil(u.getPerfil());
-            return usuarioRepository.save(existing);
-        }).orElseThrow();
+    @Transactional
+    public Usuario alterarStatus(Long id, boolean ativo) {
+        Usuario usuario = buscarFuncionario(id);
+        usuario.setAtivo(ativo);
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public void redefinirSenha(Long id, String senha) {
+        validarSenha(senha);
+        Usuario usuario = buscarFuncionario(id);
+        usuario.setSenha(passwordEncoder.encode(senha));
+        usuarioRepository.save(usuario);
+    }
+
+    public Usuario buscarFuncionario(Long id) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
+        if (!"FUNCIONARIO".equalsIgnoreCase(JwtUtilRole.normalize(usuario.getPerfil()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente contas de funcionário podem ser gerenciadas aqui.");
+        }
+        return usuario;
+    }
+
+    @Transactional
+    public Usuario atualizarPerfil(String emailAtual, String nome, String email, String senha) {
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(emailAtual)
+                .filter(Usuario::isAtivo)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        validarIdentidade(nome, email);
+        String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
+        usuarioRepository.findByEmailIgnoreCase(emailNormalizado)
+                .filter(outro -> !outro.getId().equals(usuario.getId()))
+                .ifPresent(outro -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Este e-mail já está cadastrado.");
+                });
+        usuario.setNome(nome.trim());
+        usuario.setEmail(emailNormalizado);
+        if (senha != null && !senha.isBlank()) {
+            validarSenha(senha);
+            usuario.setSenha(passwordEncoder.encode(senha));
+        }
+        return usuarioRepository.save(usuario);
+    }
+
+    private void validarIdentidade(String nome, String email) {
+        if (nome == null || nome.isBlank() || email == null || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe nome e e-mail válidos.");
+        }
+    }
+
+    private void validarSenha(String senha) {
+        if (senha == null || senha.length() < 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha deve ter pelo menos 12 caracteres.");
+        }
+    }
+
+    private void validarPermissoes(Set<String> permissoes) {
+        if (permissoes == null || !PERMISSOES_FUNCIONARIO.containsAll(permissoes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A lista contém permissões incompatíveis com o cargo FUNCIONARIO.");
+        }
+    }
+
+    private static class JwtUtilRole {
+        private static String normalize(String role) {
+            if (role == null) return "";
+            String normalized = role.trim().toUpperCase(Locale.ROOT).replace("ROLE_", "");
+            return "ADMINISTRADOR".equals(normalized) ? "ADMIN" : normalized;
+        }
     }
 }

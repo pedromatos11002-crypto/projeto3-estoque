@@ -78,7 +78,8 @@ export default function LoginPage() {
       else setError('E-mail ou senha inválidos.')
     } catch (err) {
       console.error(err)
-      if (err.message?.toLowerCase().includes('401')) setError('E-mail ou senha inválidos.')
+      if (err.status === 401) setError(err.message || 'E-mail ou senha inválidos.')
+      else if (err.status === 403) setError(err.message || 'Esta conta está desativada. Fale com o administrador.')
       else setError('Não foi possível conectar ao servidor.')
     } finally { setLoading(false) }
   }

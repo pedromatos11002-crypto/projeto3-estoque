@@ -9,6 +9,7 @@ import java.util.List;
 
 public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Long> {
     List<Movimentacao> findByProdutoId(Long produtoId);
+    List<Movimentacao> findByUsuarioIdOrderByDataDesc(Long usuarioId);
     List<Movimentacao> findByTipoAndDataGreaterThanEqualAndDataLessThan(
             TipoMovimentacao tipo, LocalDateTime inicio, LocalDateTime fimExclusivo);
 }

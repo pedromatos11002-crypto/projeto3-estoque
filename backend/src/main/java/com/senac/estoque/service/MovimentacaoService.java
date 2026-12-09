@@ -27,8 +27,17 @@ public class MovimentacaoService {
         return movimentacaoRepository.findAll();
     }
 
+    public List<Movimentacao> listarPorUsuario(Long usuarioId) {
+        return movimentacaoRepository.findByUsuarioIdOrderByDataDesc(usuarioId);
+    }
+
     @Transactional
     public Movimentacao registrar(Movimentacao mov) {
+        return registrar(mov, null);
+    }
+
+    @Transactional
+    public Movimentacao registrar(Movimentacao mov, Long usuarioId) {
         if (mov.getProdutoId() == null) {
             throw new IllegalArgumentException("Selecione um produto.");
         }
@@ -73,6 +82,7 @@ public class MovimentacaoService {
         produtoRepository.save(produto);
 
         mov.setMotivo(motivo);
+        mov.setUsuarioId(usuarioId);
         mov.setNomeProdutoSnapshot(produto.getNome());
         mov.setCustoCompraUnitarioSnapshot(produto.getCustoCompraUnitario());
         mov.setPrecoVendaUnitarioSnapshot(produto.getPrecoVendaUnitario());

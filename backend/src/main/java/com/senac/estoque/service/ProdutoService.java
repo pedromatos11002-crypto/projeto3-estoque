@@ -33,6 +33,22 @@ public class ProdutoService {
         return produtoRepository.save(produto);
     }
 
+    public Produto salvarFuncionario(Produto produto) {
+        if (produto.getQuantidadeEstoque() != null && produto.getQuantidadeEstoque() < 0) {
+            throw new IllegalArgumentException("A quantidade em estoque não pode ser negativa.");
+        }
+        if (produto.getEstoqueMinimo() != null && produto.getEstoqueMinimo() < 0) {
+            throw new IllegalArgumentException("O estoque mínimo não pode ser negativo.");
+        }
+        produto.setCustoCompraUnitario(null);
+        produto.setPrecoVendaUnitario(null);
+        produto.setPrecoUnitario(null);
+        if (produto.getQuantidadeEstoque() == null) {
+            produto.setQuantidadeEstoque(0);
+        }
+        return produtoRepository.save(produto);
+    }
+
     public Produto atualizar(Long id, Produto dados) {
         Produto produto = buscarPorId(id);
         produto.setNome(dados.getNome());
@@ -45,6 +61,7 @@ public class ProdutoService {
         produto.setQuantidadeEstoque(dados.getQuantidadeEstoque());
         produto.setEstoqueMinimo(dados.getEstoqueMinimo());
         produto.setCategoriaId(dados.getCategoriaId());
+        produto.setDataValidade(dados.getDataValidade());
         return produtoRepository.save(produto);
     }
 
@@ -82,7 +99,8 @@ public class ProdutoService {
         // BUG: usa "<" em vez de "<=". Um produto com quantidadeEstoque exatamente
         // igual ao estoqueMinimo nao aparece no alerta, mesmo estando no limite.
         return produtoRepository.findAll().stream()
-                .filter(p -> p.getQuantidadeEstoque() < p.getEstoqueMinimo())
+                .filter(p -> p.getQuantidadeEstoque() != null && p.getEstoqueMinimo() != null
+                        && p.getQuantidadeEstoque() <= p.getEstoqueMinimo())
                 .toList();
     }
 }

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { get, post, put } from '../services/api'
 
-export default function FormProduto() {
+export default function FormProduto({ user }) {
   const { id } = useParams()
   const navigate = useNavigate()
+  const isAdmin = user?.perfil === 'ADMIN'
   const [categorias, setCategorias] = useState([])
   const [form, setForm] = useState({
-    nome: '', descricao: '', precoUnitario: '', custoCompraUnitario: '', precoVendaUnitario: '', quantidadeEstoque: 0, estoqueMinimo: 0, categoriaId: '',
+    nome: '', descricao: '', precoUnitario: '', custoCompraUnitario: '', precoVendaUnitario: '', quantidadeEstoque: 0, estoqueMinimo: 0, categoriaId: '', dataValidade: '',
   })
   const [enviando, setEnviando] = useState(false)
 
@@ -33,12 +34,9 @@ export default function FormProduto() {
     console.log('handleSubmit executado')
     console.log('ID:', id)
 
-    const parseMoney = (value) => {
-      if (value === '' || value == null) return NaN
-      return Number(String(value).replace(',', '.'))
-    }
-    const custoCompraUnitario = parseMoney(form.custoCompraUnitario)
-    const precoVendaUnitario = parseMoney(form.precoVendaUnitario)
+    const parseMoney = (value) => value === '' || value == null ? null : Number(String(value).replace(',', '.'))
+    const custoCompraUnitario = isAdmin ? parseMoney(form.custoCompraUnitario) : null
+    const precoVendaUnitario = isAdmin ? parseMoney(form.precoVendaUnitario) : null
 
     const payload = {
       ...form,
@@ -48,16 +46,17 @@ export default function FormProduto() {
       estoqueMinimo: parseInt(form.estoqueMinimo || 0, 10) || 0,
       quantidadeEstoque: parseInt(form.quantidadeEstoque === '' ? NaN : form.quantidadeEstoque, 10),
       categoriaId: form.categoriaId === '' ? null : (isNaN(Number(form.categoriaId)) ? form.categoriaId : Number(form.categoriaId)),
+      dataValidade: form.dataValidade || null,
     }
 
     console.log('Payload:', payload)
 
-    if (!Number.isFinite(custoCompraUnitario) || !Number.isFinite(precoVendaUnitario)) {
+    if (isAdmin && (!Number.isFinite(custoCompraUnitario) || !Number.isFinite(precoVendaUnitario))) {
       alert('Informe o custo de compra e o preço de venda.')
       return
     }
 
-    if (custoCompraUnitario < 0 || precoVendaUnitario < 0) {
+    if (isAdmin && (custoCompraUnitario < 0 || precoVendaUnitario < 0)) {
       alert('Custo e preço de venda não podem ser negativos.')
       return
     }
@@ -108,14 +107,15 @@ export default function FormProduto() {
           </div>
 
           <div>
-            <div className="field">
+            {isAdmin && <div className="field">
               <label>Custo de compra unitário</label>
               <input type="number" step="0.01" min="0" name="custoCompraUnitario" value={form.custoCompraUnitario} onChange={handleChange} required />
-            </div>
-            <div className="field">
+            </div>}
+            {isAdmin && <div className="field">
               <label>Preço de venda unitário</label>
               <input type="number" step="0.01" min="0" name="precoVendaUnitario" value={form.precoVendaUnitario} onChange={handleChange} required />
-            </div>
+            </div>}
+            {!isAdmin && <p className="form-notice">Os dados financeiros podem ser completados por um administrador.</p>}
             <div className="field">
               <label>Quantidade em estoque</label>
               <input type="number" step="1" min="0" name="quantidadeEstoque" value={form.quantidadeEstoque} onChange={handleChange} required />
@@ -132,6 +132,10 @@ export default function FormProduto() {
                   <option key={c.id} value={c.id}>{c.nome}</option>
                 ))}
               </select>
+            </div>
+            <div className="field">
+              <label>Data de validade (opcional)</label>
+              <input type="date" name="dataValidade" value={form.dataValidade || ''} onChange={handleChange} />
             </div>
           </div>
         </div>

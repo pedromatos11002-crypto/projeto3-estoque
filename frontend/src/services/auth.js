@@ -1,4 +1,4 @@
-import { post } from './api'
+import { get, patch, post } from './api'
 
 const TOKEN_KEY = 'auth_token'
 const USER_KEY = 'auth_user'
@@ -31,4 +31,23 @@ export function getUser() {
 
 export function isAuthenticated() {
   return !!getToken()
+}
+
+export async function currentUser() {
+  const user = await get('/auth/me')
+  try {
+    localStorage.setItem(USER_KEY, JSON.stringify(user))
+  } catch {}
+  return user
+}
+
+export async function updateProfile(profile) {
+  const res = await patch('/auth/me', profile)
+  if (res?.token && res?.user) {
+    try {
+      localStorage.setItem(TOKEN_KEY, res.token)
+      localStorage.setItem(USER_KEY, JSON.stringify(res.user))
+    } catch {}
+  }
+  return res?.user
 }

@@ -23,6 +23,10 @@ public class CategoriaService {
         return categoriaRepository.save(categoria);
     }
 
+    public Categoria buscarPorId(Long id) {
+        return categoriaRepository.findById(id).orElseThrow();
+    }
+
     public void excluir(Long id) {
         // BUG: nao verifica se existem produtos usando essa categoria antes de excluir.
         // Produtos ficam com categoriaId apontando pra uma categoria que nao existe mais.

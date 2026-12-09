@@ -3,6 +3,7 @@ package com.senac.estoque.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "produtos")
@@ -31,6 +32,9 @@ public class Produto {
 
     private Long categoriaId;
 
+    @Column(name = "data_validade")
+    private LocalDate dataValidade;
+
     public Produto() {}
 
     public Long getId() { return id; }
@@ -57,4 +61,6 @@ public class Produto {
     public void setEstoqueMinimo(Integer estoqueMinimo) { this.estoqueMinimo = estoqueMinimo; }
     public Long getCategoriaId() { return categoriaId; }
     public void setCategoriaId(Long categoriaId) { this.categoriaId = categoriaId; }
+    public LocalDate getDataValidade() { return dataValidade; }
+    public void setDataValidade(LocalDate dataValidade) { this.dataValidade = dataValidade; }
 }

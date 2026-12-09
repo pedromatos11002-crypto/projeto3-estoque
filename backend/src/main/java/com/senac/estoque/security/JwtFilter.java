@@ -2,6 +2,9 @@ package com.senac.estoque.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
+import com.senac.estoque.model.Usuario;
+import com.senac.estoque.repository.UsuarioRepository;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -20,9 +23,11 @@ import java.util.List;
 public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final UsuarioRepository usuarioRepository;
 
-    public JwtFilter(JwtUtil jwtUtil) {
+    public JwtFilter(JwtUtil jwtUtil, UsuarioRepository usuarioRepository) {
         this.jwtUtil = jwtUtil;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Override
@@ -33,20 +38,25 @@ public class JwtFilter extends OncePerRequestFilter {
             try {
                 Jws<Claims> claims = jwtUtil.validateToken(token);
                 String username = claims.getBody().getSubject();
-                String role = JwtUtil.normalizeRole(claims.getBody().get("role", String.class));
-                Long userId = claims.getBody().get("userId", Long.class);
-
-                if (!role.isBlank()) {
+                Usuario user = usuarioRepository.findByEmailIgnoreCase(username)
+                        .filter(Usuario::isAtivo)
+                        .orElse(null);
+                if (user != null) {
+                    String role = JwtUtil.normalizeRole(user.getPerfil());
+                    if (!role.equals("ADMIN") && !role.equals("FUNCIONARIO")) {
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                            username,
+                            user.getEmail(),
                             null,
                             List.of(new SimpleGrantedAuthority("ROLE_" + role))
                     );
 
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 }
-            } catch (Exception ex) {
-                // invalid token - ignore and let security handle unauthorized
+            } catch (JwtException | IllegalArgumentException ex) {
+                SecurityContextHolder.clearContext();
             }
         }
 

@@ -16,6 +16,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
@@ -29,6 +31,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class FluxoFinanceiroLocalTest {
+
+    private static final String SENHA_ADMIN = ControleAcessoLocalTest.SENHA_ADMIN;
+
+    @DynamicPropertySource
+    static void credenciaisAdmin(DynamicPropertyRegistry registry) {
+        registry.add("ADMIN_EMAIL", () -> "admin@example.com");
+        registry.add("ADMIN_PASSWORD", () -> SENHA_ADMIN);
+    }
 
     @Autowired
     private TestRestTemplate restTemplate;
@@ -58,7 +68,7 @@ class FluxoFinanceiroLocalTest {
         ResponseEntity<JsonNode> login = restTemplate.exchange(
                 "/api/auth/login",
                 HttpMethod.POST,
-                new HttpEntity<>(Map.of("email", "admin@localhost", "senha", "admin123"), jsonHeaders),
+                new HttpEntity<>(Map.of("email", "admin@example.com", "senha", SENHA_ADMIN), jsonHeaders),
                 JsonNode.class);
 
         assertEquals(200, login.getStatusCode().value());
@@ -186,7 +196,7 @@ class FluxoFinanceiroLocalTest {
                 ResponseEntity<JsonNode> login = restTemplate.exchange(
                                 "/api/auth/login",
                                 HttpMethod.POST,
-                                new HttpEntity<>(Map.of("email", "admin@localhost", "senha", "admin123"), jsonHeaders),
+                                new HttpEntity<>(Map.of("email", "admin@example.com", "senha", SENHA_ADMIN), jsonHeaders),
                                 JsonNode.class);
                 assertEquals(200, login.getStatusCode().value());
                 String token = login.getBody().path("token").asText();
@@ -204,7 +214,7 @@ class FluxoFinanceiroLocalTest {
         private long criarProduto(HttpHeaders headers, String nome, String custo, String venda, int estoque) {
                 Map<String, Object> produtoRequest = Map.of(
                                 "nome", nome,
-                                "descricao", "Cenário automatizado de perdas",
+                                "descricao", "CenÃ¡rio automatizado de perdas",
                                 "precoUnitario", new BigDecimal(venda),
                                 "custoCompraUnitario", new BigDecimal(custo),
                                 "precoVendaUnitario", new BigDecimal(venda),

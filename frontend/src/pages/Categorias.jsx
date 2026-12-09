@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { get, post, del } from '../services/api'
 
-export default function Categorias() {
+export default function Categorias({ user }) {
   const [categorias, setCategorias] = useState([])
   const [nome, setNome] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const isAdmin = user?.perfil === 'ADMIN'
 
   useEffect(() => {
     carregar()
@@ -101,7 +102,7 @@ export default function Categorias() {
         <h1>Categorias</h1>
       </div>
 
-      <form className="card form-card" onSubmit={criar}>
+      {isAdmin && <form className="card form-card" onSubmit={criar}>
         <div className="field">
           <label>Nome da categoria</label>
 
@@ -123,7 +124,7 @@ export default function Categorias() {
             {enviando ? 'Adicionando...' : 'Adicionar'}
           </button>
         </div>
-      </form>
+      </form>}
 
       <div
         className="table-wrap"
@@ -133,7 +134,7 @@ export default function Categorias() {
           <thead>
             <tr>
               <th>Nome</th>
-              <th>Ações</th>
+              {isAdmin && <th>Ações</th>}
             </tr>
           </thead>
 
@@ -141,7 +142,7 @@ export default function Categorias() {
             {categorias.length === 0 ? (
               <tr>
                 <td
-                  colSpan="2"
+                  colSpan={isAdmin ? 2 : 1}
                   style={{
                     textAlign: 'center',
                     padding: '30px'
@@ -155,7 +156,7 @@ export default function Categorias() {
                 <tr key={c.id}>
                   <td>{c.nome}</td>
 
-                  <td>
+                  {isAdmin && <td>
                     <button
                       className="btn btn-danger"
                       onClick={() => excluir(c.id)}
@@ -165,7 +166,7 @@ export default function Categorias() {
                         ? 'Excluindo...'
                         : 'Excluir'}
                     </button>
-                  </td>
+                  </td>}
                 </tr>
               ))
             )}

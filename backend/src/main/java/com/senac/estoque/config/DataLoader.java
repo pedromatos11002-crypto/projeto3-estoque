@@ -7,6 +7,7 @@ import com.senac.estoque.repository.CategoriaRepository;
 import com.senac.estoque.repository.ProdutoRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.core.env.Environment;
 
 @Component
 public class DataLoader implements CommandLineRunner {
@@ -15,17 +16,23 @@ public class DataLoader implements CommandLineRunner {
     private final ProdutoRepository produtoRepository;
     private final com.senac.estoque.repository.UsuarioRepository usuarioRepository;
     private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder;
+    private final Environment environment;
 
-    public DataLoader(CategoriaRepository categoriaRepository, ProdutoRepository produtoRepository, com.senac.estoque.repository.UsuarioRepository usuarioRepository, org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder) {
+    public DataLoader(CategoriaRepository categoriaRepository, ProdutoRepository produtoRepository,
+                      com.senac.estoque.repository.UsuarioRepository usuarioRepository,
+                      org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder,
+                      Environment environment) {
         this.categoriaRepository = categoriaRepository;
         this.produtoRepository = produtoRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.environment = environment;
     }
 
     @Override
     public void run(String... args) {
-        if (categoriaRepository.count() == 0) {
+        boolean localProfile = environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local"));
+        if (localProfile && categoriaRepository.count() == 0) {
             Categoria c1 = categoriaRepository.save(new Categoria(null, "Informatica"));
             Categoria c2 = categoriaRepository.save(new Categoria(null, "Papelaria"));
 
@@ -57,35 +64,24 @@ public class DataLoader implements CommandLineRunner {
             produtoRepository.save(p3);
         }
 
-        // Create initial admin user if env vars present and no users exist
+        // Bootstrap an administrator only when explicitly configured by the operator.
         if (usuarioRepository.count() == 0) {
-            String adminEmail = System.getenv("ADMIN_EMAIL");
-            String adminPassword = System.getenv("ADMIN_PASSWORD");
-            String adminName = System.getenv("ADMIN_NAME");
+            String adminEmail = environment.getProperty("ADMIN_EMAIL");
+            String adminPassword = environment.getProperty("ADMIN_PASSWORD");
+            String adminName = environment.getProperty("ADMIN_NAME");
 
-            if (adminEmail != null && adminPassword != null) {
-                Usuario admin = new Usuario();
-                admin.setNome(adminName != null ? adminName : "Admin");
-                admin.setEmail(adminEmail);
-                admin.setSenha(passwordEncoder.encode(adminPassword));
-                admin.setPerfil("ADMIN");
-                usuarioRepository.save(admin);
+            if (adminEmail == null || adminEmail.isBlank() || !adminEmail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+                    || adminPassword == null || adminPassword.length() < 12) {
+                throw new IllegalStateException(
+                        "Configure ADMIN_EMAIL válido e ADMIN_PASSWORD com pelo menos 12 caracteres para criar o primeiro administrador.");
             }
-        }
-
-        // Ensure default admin account exists (first-login general): admin@localhost / admin123
-        try {
-            String defaultEmail = "admin@localhost";
-            if (usuarioRepository.findByEmail(defaultEmail).isEmpty()) {
-                Usuario admin = new Usuario();
-                admin.setNome("Administrador");
-                admin.setEmail(defaultEmail);
-                admin.setSenha(passwordEncoder.encode("admin123"));
-                admin.setPerfil("ADMIN");
-                usuarioRepository.save(admin);
-            }
-        } catch (Exception ex) {
-            // Do not fail startup if creating default admin fails; log if logger available
+            Usuario admin = new Usuario();
+            admin.setNome(adminName == null || adminName.isBlank() ? "Administrador" : adminName.trim());
+            admin.setEmail(adminEmail.trim().toLowerCase(java.util.Locale.ROOT));
+            admin.setSenha(passwordEncoder.encode(adminPassword));
+            admin.setPerfil("ADMIN");
+            admin.setAtivo(true);
+            usuarioRepository.save(admin);
         }
     }
 }
