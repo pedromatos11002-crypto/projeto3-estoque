@@ -8,3 +8,7 @@ build/
 .env
 
 .env.local
+
+/backend/data/
+/backend/bin/
+/data/
