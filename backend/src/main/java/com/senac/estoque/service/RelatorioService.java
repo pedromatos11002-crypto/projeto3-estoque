@@ -3,12 +3,17 @@ package com.senac.estoque.service;
 import com.senac.estoque.model.Relatorio;
 import com.senac.estoque.repository.RelatorioRepository;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -21,38 +26,64 @@ public class RelatorioService {
     private static final byte[] PDF_EOF = "%%EOF".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
     private final RelatorioRepository relatorioRepository;
+    private final PdfProcessingGuard pdfProcessingGuard;
 
-    public RelatorioService(RelatorioRepository relatorioRepository) {
+    public RelatorioService(RelatorioRepository relatorioRepository, PdfProcessingGuard pdfProcessingGuard) {
         this.relatorioRepository = relatorioRepository;
+        this.pdfProcessingGuard = pdfProcessingGuard;
     }
 
     public List<Relatorio> listarTodos() {
         return relatorioRepository.findAll(Sort.by(Sort.Direction.DESC, "dataGeracao"));
     }
 
-    public Relatorio salvar(MultipartFile arquivo, String nome) throws IOException {
-        if (arquivo == null || arquivo.isEmpty()) {
-            throw new IllegalArgumentException("Selecione um arquivo PDF.");
-        }
-        if (arquivo.getSize() > MAX_PDF_BYTES) {
-            throw new IllegalArgumentException("O arquivo excede o limite de 10 MB.");
-        }
+    public Relatorio salvar(MultipartFile arquivo, String nome, String userKey) throws IOException {
+        try (PdfProcessingGuard.Lease ignored = pdfProcessingGuard.acquire(userKey)) {
+            if (arquivo == null || arquivo.isEmpty()) {
+                throw new IllegalArgumentException("Selecione um arquivo PDF.");
+            }
+            if (arquivo.getSize() > MAX_PDF_BYTES) {
+                throw new IllegalArgumentException("O arquivo excede o limite de 10 MB.");
+            }
 
-        validarExtensao(arquivo.getOriginalFilename());
-        validarMimeType(arquivo.getContentType());
-        byte[] conteudo = arquivo.getBytes();
-        if (conteudo.length == 0 || conteudo.length > MAX_PDF_BYTES) {
-            throw new IllegalArgumentException("O arquivo excede o limite de 10 MB ou estÃ¡ vazio.");
-        }
-        validarConteudoPdf(conteudo);
+            validarExtensao(arquivo.getOriginalFilename());
+            validarMimeType(arquivo.getContentType());
+            Path arquivoTemporario = Files.createTempFile("estoque-pdf-", ".pdf");
+            try {
+                copiarComLimite(arquivo, arquivoTemporario);
+                long tamanho = Files.size(arquivoTemporario);
+                if (tamanho == 0) {
+                    throw new IllegalArgumentException("O arquivo PDF está vazio.");
+                }
+                byte[] conteudo = Files.readAllBytes(arquivoTemporario);
+                validarConteudoPdf(conteudo, arquivoTemporario);
 
-        Relatorio relatorio = new Relatorio();
-        relatorio.setNome(nomeSeguroParaDownload(nome));
-        relatorio.setDataGeracao(LocalDateTime.now());
-        relatorio.setMimeType("application/pdf");
-        relatorio.setTamanhoBytes((long) conteudo.length);
-        relatorio.setConteudoPdf(conteudo);
-        return relatorioRepository.save(relatorio);
+                Relatorio relatorio = new Relatorio();
+                relatorio.setNome(nomeSeguroParaDownload(nome));
+                relatorio.setDataGeracao(LocalDateTime.now());
+                relatorio.setMimeType("application/pdf");
+                relatorio.setTamanhoBytes(tamanho);
+                relatorio.setConteudoPdf(conteudo);
+                return relatorioRepository.save(relatorio);
+            } finally {
+                Files.deleteIfExists(arquivoTemporario);
+            }
+        }
+    }
+
+    private void copiarComLimite(MultipartFile arquivo, Path destino) throws IOException {
+        try (InputStream input = arquivo.getInputStream(); OutputStream output = Files.newOutputStream(destino)) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int lidos;
+            while ((lidos = input.read(buffer)) != -1) {
+                total += lidos;
+                if (total > MAX_PDF_BYTES) {
+                    throw new IllegalArgumentException("O arquivo excede o limite de 10 MB.");
+                }
+                output.write(buffer, 0, lidos);
+            }
+        }
     }
 
     private void validarExtensao(String originalFilename) {
@@ -73,11 +104,12 @@ public class RelatorioService {
         }
     }
 
-    private void validarConteudoPdf(byte[] conteudo) {
+    private void validarConteudoPdf(byte[] conteudo, Path arquivoTemporario) {
         if (!comecaCom(conteudo, PDF_HEADER) || !contemEofNoFinal(conteudo)) {
             throw new IllegalArgumentException("O arquivo enviado nÃ£o Ã© um PDF vÃ¡lido ou estÃ¡ corrompido.");
         }
-        try (PDDocument documento = Loader.loadPDF(conteudo)) {
+        try (PDDocument documento = Loader.loadPDF(arquivoTemporario.toFile(),
+                IOUtils.createTempFileOnlyStreamCache())) {
             if (documento.getNumberOfPages() < 1) {
                 throw new IllegalArgumentException("O PDF precisa conter ao menos uma pÃ¡gina.");
             }

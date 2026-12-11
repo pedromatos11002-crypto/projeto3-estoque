@@ -23,9 +23,13 @@ import org.springframework.util.MultiValueMap;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -97,6 +101,40 @@ class RelatorioUploadSecurityTest {
         assertEquals(400, upload(admin, "corrompido.pdf", "application/pdf",
                 "%PDF-1.7\nnot a valid document\n%%EOF".getBytes(java.nio.charset.StandardCharsets.US_ASCII), "corrompido")
                 .getStatusCode().value());
+        Path tempDirectory = Path.of(System.getProperty("java.io.tmpdir"));
+        Set<String> before = temporaryPdfFiles(tempDirectory);
+        assertEquals(400, upload(admin, "falha-parser.pdf", "application/pdf",
+                "%PDF-1.7\nnot a valid document\n%%EOF".getBytes(java.nio.charset.StandardCharsets.US_ASCII), "falha-parser")
+                .getStatusCode().value());
+        assertEquals(before, temporaryPdfFiles(tempDirectory),
+                "Temporary PDF files must be removed when parsing fails");
+    }
+
+    @Test
+    void limitsPdfUploadFrequencyPerAdministratorWithClearResponse() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String email = "pdf-rate-" + suffix + "@example.test";
+        HttpHeaders registrationHeaders = AuthCookieTestSupport.csrfHeaders(http);
+        ResponseEntity<JsonNode> registration = http.exchange("/api/auth/cadastro-administrador", HttpMethod.POST,
+                new HttpEntity<>(Map.of("nome", "PDF Rate Admin", "nomeEmpresa", "PDF Rate " + suffix,
+                        "email", email, "senha", "Pdf-rate-password-123!",
+                        "confirmarSenha", "Pdf-rate-password-123!"), registrationHeaders), JsonNode.class);
+        assertEquals(201, registration.getStatusCode().value());
+        HttpHeaders admin = AuthCookieTestSupport.authenticatedHeaders(http,
+                AuthCookieTestSupport.authCookieValue(AuthCookieTestSupport.login(
+                        http, email, "Pdf-rate-password-123!").getHeaders()));
+
+        for (int i = 1; i <= 10; i++) {
+            assertEquals(200, upload(admin, "relatorio-" + i + ".pdf", "application/pdf",
+                    validPdf(), "relatorio-rate-" + i).getStatusCode().value());
+        }
+        ResponseEntity<JsonNode> limited = upload(admin, "relatorio-11.pdf", "application/pdf",
+                validPdf(), "relatorio-rate-11");
+        assertEquals(429, limited.getStatusCode().value());
+        String message = limited.getBody().path("message").asText();
+        assertTrue(message.contains("Limite"));
+        assertFalse(message.contains("exception"));
+        assertFalse(message.contains("java."));
     }
 
     @Test
@@ -193,5 +231,13 @@ class RelatorioUploadSecurityTest {
             document.save(output);
         }
         return output.toByteArray();
+    }
+
+    private Set<String> temporaryPdfFiles(Path directory) throws IOException {
+        try (var files = Files.list(directory)) {
+            return files.map(path -> path.getFileName().toString())
+                    .filter(name -> name.startsWith("estoque-pdf-") && name.endsWith(".pdf"))
+                    .collect(Collectors.toSet());
+        }
     }
 }

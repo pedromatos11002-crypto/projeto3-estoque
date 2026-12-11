@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -71,10 +72,11 @@ public class RelatorioController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> salvar(
             @RequestParam("arquivo") MultipartFile arquivo,
-            @RequestParam(value = "nome", required = false) String nome
+            @RequestParam(value = "nome", required = false) String nome,
+            Principal principal
     ) {
         try {
-            Relatorio relatorio = relatorioService.salvar(arquivo, nome);
+            Relatorio relatorio = relatorioService.salvar(arquivo, nome, principal.getName());
             return ResponseEntity.ok(Map.of(
                     "id", relatorio.getId(),
                     "nome", relatorio.getNome(),

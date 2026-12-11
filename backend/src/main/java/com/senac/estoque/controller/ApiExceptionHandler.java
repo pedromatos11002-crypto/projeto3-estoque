@@ -1,5 +1,6 @@
 package com.senac.estoque.controller;
 
+import com.senac.estoque.service.PdfProcessingLimitException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, String>> multipartInvalido(MultipartException exception) {
         return ResponseEntity.badRequest()
                 .body(Map.of("message", "NÃ£o foi possÃ­vel ler o arquivo enviado. Envie um PDF vÃ¡lido."));
+    }
+
+    @ExceptionHandler(PdfProcessingLimitException.class)
+    public ResponseEntity<Map<String, String>> limiteProcessamentoPdf(PdfProcessingLimitException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
