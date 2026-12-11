@@ -77,6 +77,7 @@ class JwtCookieSecurityTest {
         assertEquals(200, login.getStatusCode().value());
         assertNotNull(login.getBody().get("user"));
         assertFalse(login.getBody().has("token"), "JWT must not be exposed to JavaScript in JSON");
+        assertNoCredentialProperties(login.getBody());
 
         String cookie = login.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE).stream()
                 .filter(value -> value.startsWith(AuthCookieTestSupport.AUTH_COOKIE + "="))
@@ -92,6 +93,7 @@ class JwtCookieSecurityTest {
         ResponseEntity<JsonNode> currentUser = http.exchange("/api/auth/me", HttpMethod.GET,
                 new HttpEntity<>(cookieHeaders), JsonNode.class);
         assertEquals(200, currentUser.getStatusCode().value());
+        assertNoCredentialProperties(currentUser.getBody());
 
         HttpHeaders oldBearerHeaders = new HttpHeaders();
         oldBearerHeaders.setBearerAuth(jwt);
@@ -130,5 +132,20 @@ class JwtCookieSecurityTest {
         ResponseEntity<JsonNode> afterLogout = http.exchange("/api/auth/me", HttpMethod.GET,
                 HttpEntity.EMPTY, JsonNode.class);
         assertEquals(401, afterLogout.getStatusCode().value());
+    }
+
+    private void assertNoCredentialProperties(JsonNode node) {
+        if (node == null) return;
+        if (node.isObject()) {
+            var names = node.fieldNames();
+            while (names.hasNext()) {
+                String name = names.next().toLowerCase(java.util.Locale.ROOT);
+                assertFalse(java.util.Set.of("senha", "password", "hash", "senhahash", "passwordhash").contains(name),
+                        "JSON must not expose a password or password-hash property: " + name);
+            }
+            node.elements().forEachRemaining(this::assertNoCredentialProperties);
+        } else if (node.isArray()) {
+            node.elements().forEachRemaining(this::assertNoCredentialProperties);
+        }
     }
 }
