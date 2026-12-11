@@ -4,6 +4,7 @@
 
 .login-page {
   --login-forest: #123d2d;
+  --login-action: var(--login-forest);
   --login-green: #246b4b;
   --login-sage: #a8cdb5;
   --login-muted: #6b7280;
@@ -19,6 +20,23 @@
   color: var(--login-forest);
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   isolation: isolate;
+}
+
+.login-theme-toggle {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 100;
+}
+
+.login-theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .login-story {
@@ -453,7 +471,7 @@
   margin-top: 9px;
   border: 0;
   border-radius: 12px;
-  background: var(--login-forest);
+  background: var(--login-action);
   color: #fff;
   font-family: inherit;
   font-size: 15px;
@@ -699,4 +717,80 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+body[data-theme="dark"] .login-page {
+  --login-forest: #dcebe2;
+  --login-action: #246b4b;
+  --login-muted: #a6b8ad;
+  background: #111a16;
+  color: #e8f1eb;
+}
+
+body[data-theme="dark"] .login-panel {
+  background: #111a16;
+}
+
+body[data-theme="dark"] .login-card {
+  border-color: #304139;
+  background: #19251f;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+}
+
+body[data-theme="dark"] .login-card h2 {
+  color: #e8f1eb;
+}
+
+body[data-theme="dark"] .login-field label {
+  color: #c4d2c9;
+}
+
+body[data-theme="dark"] .login-input-wrap {
+  border-color: #3a4b41;
+  background: #202d26;
+}
+
+body[data-theme="dark"] .login-input-wrap > svg {
+  stroke: #9bada2;
+}
+
+body[data-theme="dark"] .login-input-wrap input {
+  color: #edf5f0 !important;
+  caret-color: #edf5f0;
+}
+
+body[data-theme="dark"] .login-input-wrap input::placeholder {
+  color: #9aaba1;
+}
+
+body[data-theme="dark"] .login-input-wrap input:-webkit-autofill,
+body[data-theme="dark"] .login-input-wrap input:-webkit-autofill:hover,
+body[data-theme="dark"] .login-input-wrap input:-webkit-autofill:focus,
+body[data-theme="dark"] .login-input-wrap input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #202d26 inset !important;
+  -webkit-text-fill-color: #edf5f0 !important;
+}
+
+body[data-theme="dark"] .login-register-link {
+  color: #9dd8b2;
+}
+
+body[data-theme="dark"] .login-register-link:hover {
+  color: #c0e8cc;
+}
+
+body[data-theme="dark"] .login-success {
+  border-color: #315642;
+  background: #203b2d;
+  color: #b8e3c5;
+}
+
+body[data-theme="dark"] .login-error {
+  border-color: #65413d;
+  background: #382725;
+  color: #f0b9ad;
+}
+
+body[data-theme="dark"] .login-security {
+  color: #a2b1a8;
 }

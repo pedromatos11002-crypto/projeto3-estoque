@@ -139,7 +139,12 @@ function App() {
     return (
       <div className="login-shell">
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login" element={
+            <LoginPage
+              darkMode={darkMode}
+              onToggleTheme={() => setDarkMode((current) => !current)}
+            />
+          } />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
