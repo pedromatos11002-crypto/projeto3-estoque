@@ -13,6 +13,16 @@ public final class LoginRateLimit {
         this.store = store;
     }
 
+    public AuthRateLimitStore.LoginReservation reservar(
+            String account, String address) {
+        return store.reservarTentativaLogin(account, address);
+    }
+
+    public void concluirSucesso(
+            AuthRateLimitStore.LoginReservation reservation) {
+        store.concluirSucessoLogin(reservation);
+    }
+
     public void verificar(String account, String address) {
         store.verificarLogin(account, address);
     }

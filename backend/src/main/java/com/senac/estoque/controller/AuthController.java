@@ -112,7 +112,7 @@ public class AuthController {
         String email = req == null || req.email == null ? "" : req.email.trim().toLowerCase(Locale.ROOT);
         String senha = req == null || req.senha == null ? "" : req.senha;
         String address = clientIpResolver.resolve(servletRequest);
-        loginRateLimit.verificar(email, address);
+        var reservation = loginRateLimit.reservar(email, address);
 
         TenantContext.setBootstrapTenant();
         Usuario user;
@@ -127,12 +127,12 @@ public class AuthController {
         boolean contaAutenticavel = user != null && user.isAtivo()
                 && (perfilNormalizado.equals("ADMIN") || perfilNormalizado.equals("FUNCIONARIO"));
         if (!senhaCorreta || !contaAutenticavel) {
-            boolean limitReached = loginRateLimit.registrarFalha(email, address);
+            boolean limitReached = reservation.limitReached();
             return ResponseEntity.status(limitReached ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", limitReached ? LOGIN_LIMIT_MESSAGE : INVALID_CREDENTIALS));
         }
 
-        loginRateLimit.registrarSucesso(email, address);
+        loginRateLimit.concluirSucesso(reservation);
         String token = jwtUtil.generateToken(user.getEmail(), perfilNormalizado, user.getId(), user.getNome());
         // Rotate the pre-authentication CSRF token after login.
         csrfTokenRepository.saveToken(null, servletRequest, servletResponse);

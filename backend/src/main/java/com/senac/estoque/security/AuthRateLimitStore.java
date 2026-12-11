@@ -74,6 +74,132 @@ public class AuthRateLimitStore {
         this.clock = clock;
     }
 
+    public static final class LoginReservation {
+        private final String accountHash;
+        private final String addressHash;
+        private final Instant accountWindow;
+        private final Instant addressWindow;
+        private final boolean limitReached;
+        private boolean completed;
+
+        private LoginReservation(
+                String accountHash, String addressHash,
+                Instant accountWindow, Instant addressWindow,
+                boolean limitReached) {
+            this.accountHash = accountHash;
+            this.addressHash = addressHash;
+            this.accountWindow = accountWindow;
+            this.addressWindow = addressWindow;
+            this.limitReached = limitReached;
+        }
+
+        public boolean limitReached() {
+            return limitReached;
+        }
+    }
+
+    public LoginReservation reservarTentativaLogin(
+            String account, String address) {
+
+        String accountHash = hash(
+                "LOGIN_ACCOUNT", normalizeAccount(account));
+
+        String addressHash = hash(
+                "LOGIN_IP", normalizeAddress(address));
+
+        return inLockedTransaction(() -> {
+            Instant now = clock.instant();
+
+            if (isBlocked(read("LOGIN_ACCOUNT", accountHash), now)
+                    || isBlocked(read("LOGIN_IP", addressHash), now)) {
+                throw tooManyRequests(LOGIN_MESSAGE);
+            }
+
+            ensureCapacity(List.of(
+                    new StateKey("LOGIN_ACCOUNT", accountHash),
+                    new StateKey("LOGIN_IP", addressHash)
+            ), LOGIN_MESSAGE);
+
+            boolean accountBlocked = addFailure(
+                    "LOGIN_ACCOUNT", accountHash,
+                    ACCOUNT_FAILURE_LIMIT, ACCOUNT_LOCK,
+                    LOGIN_WINDOW, now);
+
+            boolean addressBlocked = addFailure(
+                    "LOGIN_IP", addressHash,
+                    IP_FAILURE_LIMIT, IP_LOCK,
+                    LOGIN_WINDOW, now);
+
+            return new LoginReservation(
+                    accountHash,
+                    addressHash,
+                    read("LOGIN_ACCOUNT", accountHash).windowStartedAt,
+                    read("LOGIN_IP", addressHash).windowStartedAt,
+                    accountBlocked || addressBlocked);
+        });
+    }
+
+    public void concluirSucessoLogin(LoginReservation reservation) {
+        synchronized (reservation) {
+            if (reservation.completed) {
+                return;
+            }
+
+            inLockedTransaction(() -> {
+                releaseReservation(
+                        "LOGIN_ACCOUNT",
+                        reservation.accountHash,
+                        reservation.accountWindow,
+                        ACCOUNT_FAILURE_LIMIT);
+
+                releaseReservation(
+                        "LOGIN_IP",
+                        reservation.addressHash,
+                        reservation.addressWindow,
+                        IP_FAILURE_LIMIT);
+
+                return null;
+            });
+
+            reservation.completed = true;
+        }
+    }
+
+    private void releaseReservation(
+            String scope, String subjectHash,
+            Instant window, int threshold) {
+
+        State state = read(scope, subjectHash);
+
+        if (state == null
+                || !state.windowStartedAt.equals(window)) {
+            return;
+        }
+
+        int remaining = state.attempts - 1;
+
+        if (remaining <= 0) {
+            int deleted = jdbc.update(
+                    "DELETE FROM auth_rate_limit_state "
+                    + "WHERE scope = ? AND subject_hash = ?",
+                    scope, subjectHash);
+
+            decrementEntries(deleted);
+            return;
+        }
+
+        Instant blockedUntil = remaining >= threshold
+                ? state.blockedUntil : null;
+
+        write(scope, subjectHash,
+                state.windowStartedAt,
+                remaining,
+                blockedUntil,
+                max(state.windowStartedAt.plus(LOGIN_WINDOW),
+                        blockedUntil),
+                true);
+    }
+
     public void verificarLogin(String account, String address) {
 
         String accountHash = hash(
