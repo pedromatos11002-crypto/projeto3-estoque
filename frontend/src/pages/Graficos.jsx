@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { jsPDF } from 'jspdf'
 import { get, request } from '../services/api'
 import { getResultadoFinanceiro } from '../services/financeiro'
 
@@ -232,6 +231,7 @@ export default function Graficos() {
     setErroRelatorio('')
 
     try {
+      const { jsPDF } = await import('jspdf')
       const doc = new jsPDF({ unit: 'pt', format: 'a4' })
       const dataGeracao = new Date().toLocaleDateString('pt-BR')
       const dia = String(new Date().getDate()).padStart(2, '0')

@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useNavigate, Navigate } from 'react-router-dom'
 import './senac-theme.css'
-import Dashboard from './pages/DashboardModern.jsx'
-import Graficos from './pages/Graficos.jsx'
-import Produtos from './pages/Produtos.jsx'
-import FormProduto from './pages/FormProduto.jsx'
-import Categorias from './pages/Categorias.jsx'
-import Movimentacoes from './pages/Movimentacoes.jsx'
-import ResultadoFinanceiroResumo from './pages/ResultadoFinanceiroResumo.jsx'
-import LoginPage from './pages/LoginPage.jsx'
-import Funcionarios from './pages/Funcionarios.jsx'
-import Solicitacoes from './pages/Solicitacoes.jsx'
-import Atividades from './pages/Atividades.jsx'
 import NotificationButton from './components/NotificationButton.jsx'
-import Perfil from './pages/Perfil.jsx'
-import ConfiguracoesSistema from './pages/ConfiguracoesSistema.jsx'
 import * as auth from './services/auth'
+
+const Dashboard = lazy(() => import('./pages/DashboardModern.jsx'))
+const Graficos = lazy(() => import('./pages/Graficos.jsx'))
+const Produtos = lazy(() => import('./pages/Produtos.jsx'))
+const FormProduto = lazy(() => import('./pages/FormProduto.jsx'))
+const Categorias = lazy(() => import('./pages/Categorias.jsx'))
+const Movimentacoes = lazy(() => import('./pages/Movimentacoes.jsx'))
+const ResultadoFinanceiroResumo = lazy(() => import('./pages/ResultadoFinanceiroResumo.jsx'))
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
+const Funcionarios = lazy(() => import('./pages/Funcionarios.jsx'))
+const Solicitacoes = lazy(() => import('./pages/Solicitacoes.jsx'))
+const Atividades = lazy(() => import('./pages/Atividades.jsx'))
+const Perfil = lazy(() => import('./pages/Perfil.jsx'))
+const ConfiguracoesSistema = lazy(() => import('./pages/ConfiguracoesSistema.jsx'))
 
 function initials(name) {
   return name?.trim()?.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'EM'
@@ -138,6 +139,7 @@ function App() {
   if (!isAuth) {
     return (
       <div className="login-shell">
+        <Suspense fallback={<div className="session-loading" role="status">Carregando...</div>}>
         <Routes>
           <Route path="/login" element={
             <LoginPage
@@ -147,6 +149,7 @@ function App() {
           } />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
       </div>
     )
   }
@@ -298,6 +301,7 @@ function App() {
 
         <div className="page-content">
 
+          <Suspense fallback={<div className="session-loading" role="status">Carregando...</div>}>
           <Routes>
 
             <Route
@@ -408,6 +412,7 @@ function App() {
             />
 
           </Routes>
+          </Suspense>
 
         </div>
       </main>
