@@ -1,7 +1,7 @@
 package com.senac.estoque.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import tools.jackson.databind.JsonNode;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -43,7 +43,7 @@ final class AuthCookieTestSupport {
     }
 
     static void ensureCsrf(TestRestTemplate http, HttpHeaders headers) {
-        if (headers.containsKey(CSRF_HEADER)) return;
+        if (headers.getFirst(CSRF_HEADER) != null) return;
         String token = csrfToken(http);
         String existingCookies = headers.getFirst(HttpHeaders.COOKIE);
         headers.set(HttpHeaders.COOKIE,

@@ -1,12 +1,11 @@
 package com.senac.estoque.security;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.senac.estoque.dto.UsuarioResponse;
 import com.senac.estoque.model.Usuario;
 import org.junit.jupiter.api.Test;
 
-import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
 
@@ -36,15 +35,14 @@ class UsuarioJsonSecurityTest {
 
     private void assertNoCredentialProperties(JsonNode node) {
         if (node.isObject()) {
-            Iterator<String> names = node.fieldNames();
-            while (names.hasNext()) {
-                String name = names.next().toLowerCase(Locale.ROOT);
+            for (var property : node.properties()) {
+                String name = property.getKey().toLowerCase(Locale.ROOT);
                 assertFalse(Set.of("senha", "password", "hash", "senhahash", "passwordhash").contains(name),
                         "JSON must not expose a password or password-hash property: " + name);
             }
-            node.elements().forEachRemaining(this::assertNoCredentialProperties);
+            node.values().forEach(this::assertNoCredentialProperties);
         } else if (node.isArray()) {
-            node.elements().forEachRemaining(this::assertNoCredentialProperties);
+            node.values().forEach(this::assertNoCredentialProperties);
         }
     }
 }
