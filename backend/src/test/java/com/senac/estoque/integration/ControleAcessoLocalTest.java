@@ -17,6 +17,7 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -67,9 +68,12 @@ class ControleAcessoLocalTest {
     @Autowired private NotificacaoRepository notificacaoRepository;
     @Autowired private RegistroAuditoriaRepository auditoriaRepository;
     @Autowired private Environment environment;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void prepararBancoLocal() {
+
+        jdbcTemplate.update("DELETE FROM auth_rate_limit_state");
 
         com.senac.estoque.security.TenantContext.set(1L);
 

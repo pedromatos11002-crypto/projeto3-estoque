@@ -17,18 +17,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CadastroRateLimitTest {
     @Test
-    void allowsFiveRegistrationsPerIpAndExpiresTheWindow() {
+    void sharesFiveRegistrationsPerIpAcrossInstancesAndExpiresTheWindow() {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-09T12:00:00Z"));
-        CadastroRateLimit limiter = new CadastroRateLimit(clock);
-        for (int i = 0; i < 5; i++) limiter.verificar("192.0.2.10");
+        AuthRateLimitTestDatabase database = new AuthRateLimitTestDatabase(clock);
+        CadastroRateLimit firstInstance = new CadastroRateLimit(database.store);
+        CadastroRateLimit restartedInstance = new CadastroRateLimit(database.anotherStoreInstance());
+        for (int i = 0; i < 5; i++) firstInstance.verificar("192.0.2.10");
 
         ResponseStatusException blocked = assertThrows(ResponseStatusException.class,
-                () -> limiter.verificar("192.0.2.10"));
+                () -> restartedInstance.verificar("192.0.2.10"));
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, blocked.getStatusCode());
-        assertDoesNotThrow(() -> limiter.verificar("192.0.2.11"));
+        assertDoesNotThrow(() -> firstInstance.verificar("192.0.2.11"));
 
         clock.advance(Duration.ofHours(1));
-        assertDoesNotThrow(() -> limiter.verificar("192.0.2.10"));
+        database.store.limparExpirados();
+        assertEquals(0, database.jdbc.queryForObject("SELECT COUNT(*) FROM auth_rate_limit_state", Integer.class));
+        assertDoesNotThrow(() -> restartedInstance.verificar("192.0.2.10"));
     }
 
     private static final class MutableClock extends Clock {

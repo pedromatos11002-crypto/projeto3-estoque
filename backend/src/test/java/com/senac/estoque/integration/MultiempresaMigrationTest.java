@@ -18,8 +18,8 @@ class MultiempresaMigrationTest {
 
         var result = flyway.migrate();
 
-        assertEquals(5, result.migrationsExecuted);
-        assertEquals("5", flyway.info().current().getVersion().getVersion());
+        assertEquals(6, result.migrationsExecuted);
+        assertEquals("6", flyway.info().current().getVersion().getVersion());
     }
 
     @Test

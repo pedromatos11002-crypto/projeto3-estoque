@@ -4,6 +4,7 @@ import tools.jackson.databind.JsonNode;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -54,6 +56,12 @@ class RelatorioUploadSecurityTest {
 
     @Autowired TestRestTemplate http;
     @Autowired Environment environment;
+    @Autowired JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void clearAuthRateLimitState() {
+        jdbcTemplate.update("DELETE FROM auth_rate_limit_state");
+    }
 
     @Test
     void acceptsParsedPdfAndSanitizesStoredAndDownloadFilename() throws Exception {

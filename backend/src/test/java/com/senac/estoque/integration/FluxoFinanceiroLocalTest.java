@@ -20,6 +20,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -69,8 +70,12 @@ class FluxoFinanceiroLocalTest {
     @Autowired
     private ProdutoRepository produtoRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void limparDadosH2() {
+        jdbcTemplate.update("DELETE FROM auth_rate_limit_state");
         com.senac.estoque.security.TenantContext.set(1L);
         assertEquals(BANCO_TESTE,
                 environment.getProperty("spring.datasource.url"),

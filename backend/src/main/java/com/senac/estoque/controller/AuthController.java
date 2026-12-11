@@ -6,6 +6,7 @@ import com.senac.estoque.dto.UsuarioResponse;
 import com.senac.estoque.model.Usuario;
 import com.senac.estoque.repository.UsuarioRepository;
 import com.senac.estoque.security.CadastroRateLimit;
+import com.senac.estoque.security.ClientIpResolver;
 import com.senac.estoque.security.JwtUtil;
 import com.senac.estoque.security.JwtCookieService;
 import com.senac.estoque.security.LoginRateLimit;
@@ -54,6 +55,7 @@ public class AuthController {
     private final CadastroAdministradorService cadastroAdministradorService;
     private final CadastroRateLimit cadastroRateLimit;
     private final LoginRateLimit loginRateLimit;
+    private final ClientIpResolver clientIpResolver;
     private final JwtCookieService jwtCookieService;
     private final CsrfTokenRepository csrfTokenRepository;
     private final String dummyPasswordHash;
@@ -63,6 +65,7 @@ public class AuthController {
                           com.senac.estoque.service.AuditoriaService auditoriaService,
                           CadastroAdministradorService cadastroAdministradorService,
                           CadastroRateLimit cadastroRateLimit, LoginRateLimit loginRateLimit,
+                          ClientIpResolver clientIpResolver,
                           JwtCookieService jwtCookieService, CsrfTokenRepository csrfTokenRepository) {
         this.usuarioService = usuarioService;
         this.passwordEncoder = passwordEncoder;
@@ -72,6 +75,7 @@ public class AuthController {
         this.cadastroAdministradorService = cadastroAdministradorService;
         this.cadastroRateLimit = cadastroRateLimit;
         this.loginRateLimit = loginRateLimit;
+        this.clientIpResolver = clientIpResolver;
         this.jwtCookieService = jwtCookieService;
         this.csrfTokenRepository = csrfTokenRepository;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -90,7 +94,7 @@ public class AuthController {
     @PostMapping("/cadastro-administrador")
     public ResponseEntity<?> cadastrarAdministrador(@Valid @RequestBody CadastroAdministradorRequest request,
                                                      HttpServletRequest servletRequest) {
-        cadastroRateLimit.verificar(servletRequest.getRemoteAddr());
+        cadastroRateLimit.verificar(clientIpResolver.resolve(servletRequest));
         TenantContext.setBootstrapTenant();
         try {
             cadastroAdministradorService.cadastrar(request);
@@ -107,7 +111,7 @@ public class AuthController {
                                    HttpServletResponse servletResponse) {
         String email = req == null || req.email == null ? "" : req.email.trim().toLowerCase(Locale.ROOT);
         String senha = req == null || req.senha == null ? "" : req.senha;
-        String address = servletRequest.getRemoteAddr();
+        String address = clientIpResolver.resolve(servletRequest);
         loginRateLimit.verificar(email, address);
 
         TenantContext.setBootstrapTenant();

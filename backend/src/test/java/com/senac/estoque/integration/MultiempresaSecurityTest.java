@@ -2,12 +2,14 @@ package com.senac.estoque.integration;
 
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -38,6 +40,12 @@ class MultiempresaSecurityTest {
 
     @Autowired TestRestTemplate http;
     @Autowired Environment environment;
+    @Autowired JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void clearAuthRateLimitState() {
+        jdbcTemplate.update("DELETE FROM auth_rate_limit_state");
+    }
 
     @Test
     void tenantIsRequiredOutsideExplicitBootstrapAndOpenInViewIsDisabled() {
