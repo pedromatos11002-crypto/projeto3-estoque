@@ -76,6 +76,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+                .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository())
                         .csrfTokenRequestHandler(new com.senac.estoque.security.SpaCsrfTokenRequestHandler()))

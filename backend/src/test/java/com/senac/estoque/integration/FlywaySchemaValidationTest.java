@@ -42,11 +42,26 @@ class FlywaySchemaValidationTest {
 
     @DynamicPropertySource
     static void configureDisposableDatabase(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", () -> DB);
-        registry.add("spring.datasource.username", () -> "sa");
-        registry.add("spring.datasource.password", () -> "");
-        registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
-        registry.add("spring.jpa.properties.hibernate.dialect", () -> "org.hibernate.dialect.H2Dialect");
+        if ("true".equalsIgnoreCase(System.getenv("TEST_POSTGRES"))) {
+            String schema = "integrity_test_" + java.util.UUID.randomUUID().toString().replace("-", "");
+            String url = "jdbc:postgresql://127.0.0.1:5433/estoque_validacao?currentSchema=" + schema;
+            String password = System.getenv("TEST_POSTGRES_PASSWORD");
+
+            registry.add("spring.datasource.url", () -> url);
+            registry.add("spring.datasource.username", () -> "estoque_teste");
+            registry.add("spring.datasource.password", () -> password);
+            registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+            registry.add("spring.jpa.properties.hibernate.dialect", () -> "org.hibernate.dialect.PostgreSQLDialect");
+            registry.add("spring.flyway.schemas", () -> schema);
+            registry.add("spring.flyway.default-schema", () -> schema);
+            registry.add("spring.flyway.create-schemas", () -> "true");
+        } else {
+            registry.add("spring.datasource.url", () -> DB);
+            registry.add("spring.datasource.username", () -> "sa");
+            registry.add("spring.datasource.password", () -> "");
+            registry.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
+            registry.add("spring.jpa.properties.hibernate.dialect", () -> "org.hibernate.dialect.H2Dialect");
+        }
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
         registry.add("spring.flyway.baseline-on-migrate", () -> "false");
         registry.add("ADMIN_EMAIL", () -> "flyway-test@example.test");
